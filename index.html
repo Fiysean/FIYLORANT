@@ -4153,8 +4153,12 @@ function applyDamage(playerId, dmg, isHeadshot, weaponUsed, attackerId, attacker
 
      const deadEntity = otherPlayers[playerId];
       if (deadEntity.isBot && (!isMultiplayerGame || isHost)) {
-        dropSpikeOnDeath(playerId, deadEntity.x, deadEntity.z);
-        dropWeaponOnDeath(deadEntity, deadEntity.weapon || 'Vandal');
+        try {
+          dropSpikeOnDeath(playerId, deadEntity.x, deadEntity.z);
+          dropWeaponOnDeath(deadEntity, deadEntity.weapon || 'vandal');
+        } catch (err) {
+          console.error('Bot 死亡掉包/掉槍報錯:', err);
+        }
       }
 
 
@@ -5074,7 +5078,7 @@ function updateBotLogic(dt, now, specificBotId = 'bot_1') {
               if (Math.random() < 0.3) { 
                   let isHead = Math.random() < 0.05; 
                   let dmg = isHead ? 100 : 26;
-                  applyDamage(targetEnemy.id, dmg, isHead, 'Vandal', bot.id, bot.name || 'Bot');
+                  applyDamage(targetEnemy.id, dmg, isHead, 'vandal', bot.id, bot.name || 'Bot');
             
             
                 }
@@ -5302,7 +5306,7 @@ function updateBotLogic(dt, now, specificBotId = 'bot_1') {
     });
     conn.send({
       type: 'shoot_effect',
-      weapon: 'Vandal',
+      weapon: 'vandal',
       x: bot.x,
       y: 1.5,
       z: bot.z,
@@ -5314,7 +5318,7 @@ function updateBotLogic(dt, now, specificBotId = 'bot_1') {
   if (Math.random() < 0.3) {
     const isHead = Math.random() < 0.05;
     const dmg = isHead ? 100 : 26;
-    applyDamage(targetEnemy.id, dmg, isHead, 'Vandal', bot.id, bot.name || 'Bot');
+    applyDamage(targetEnemy.id, dmg, isHead, 'vandal', bot.id, bot.name || 'Bot');
 
     // 🎯 如果打中的是遠端客戶端，通知對方扣血，客戶端血量與死亡狀態才會更新
     if (isMultiplayerGame && conn && conn.open && targetEnemy.id !== myPlayer.id) {
@@ -5323,7 +5327,7 @@ function updateBotLogic(dt, now, specificBotId = 'bot_1') {
         targetId: targetEnemy.id,
         damage: dmg,
         isHeadshot: isHead,
-        weapon: 'Vandal',
+        weapon: 'vandal',
         attackerId: bot.id,
         attackerName: bot.name || 'Bot'
       });
