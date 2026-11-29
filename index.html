@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>FIYLORANT v26.11.7</title>
+  <title>FIYLORANT v26.11.8</title>
   <style>
 
     /* 仿特戰英豪對戰報告面板（移到畫面中間偏右） */
@@ -309,7 +309,7 @@
 <div id="main-menu" class="overlay">
   <div class="panel">
     <h1>FIYLORANT</h1>
-    <p>v26.11.7</p>
+    <p>v26.11.8</p>
     
     <div class="form-group">
       <label>玩家暱稱</label>
@@ -348,7 +348,7 @@
   <!-- 標題與版本號 -->
   <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 8px; margin-bottom: 10px;">
     <span style="color: #00ffcc; font-weight: bold; font-size: 14px;">📢 版本更新公告</span>
-    <span style="font-size: 11px; background: rgba(0,255,204,0.15); color: #00ffcc; padding: 2px 6px; border-radius: 4px;">v26.11.7</span>
+    <span style="font-size: 11px; background: rgba(0,255,204,0.15); color: #00ffcc; padding: 2px 6px; border-radius: 4px;">v26.11.8</span>
   </div>
 
   <!-- 更新內容清單 -->
@@ -1696,7 +1696,59 @@ function executeStartGame() {
   startGameFromLobby();
 }
 
+//死亡掉槍
+function dropWeaponOnDeath(entity, weaponId, mag = 30, reserve = 90) {
+  if (!entity || !weaponId || weaponId === 'knife') return;
 
+  const dropId = 'drop_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+  const x = entity.x;
+  const z = entity.z;
+
+  if (typeof spawnDroppedWeapon === 'function') {
+    spawnDroppedWeapon(dropId, weaponId, x, z, mag, reserve);
+  }
+
+  if (isMultiplayerGame && conn && conn.open) {
+    conn.send({
+      type: 'drop_weapon',
+      id: dropId,
+      weaponId: weaponId,
+      x: x,
+      z: z,
+      mag: mag,
+      reserve: reserve
+    });
+  }
+}
+
+//死亡掉 Spike
+function dropSpikeOnDeath(deadId, x, z) {
+  if (spike.carrier !== deadId || spike.planted) return;
+
+  spike.isDroppedOnGround = true;
+  spike.carrier = null;
+  spike.x = x;
+  spike.z = z;
+
+  if (spike.dropMesh) {
+    scene.remove(spike.dropMesh);
+    spike.dropMesh = null;
+  }
+
+  const sGeo = new THREE.BoxGeometry(0.4, 0.3, 0.5);
+  const sMat = new THREE.MeshLambertMaterial({ color: 0xff4655, emissive: 0xaa0011 });
+  spike.dropMesh = new THREE.Mesh(sGeo, sMat);
+  spike.dropMesh.position.set(spike.x, 0.15, spike.z);
+  scene.add(spike.dropMesh);
+
+  if (isMultiplayerGame && conn && conn.open) {
+    conn.send({
+      type: 'spike_drop',
+      x: spike.x,
+      z: spike.z
+    });
+  }
+}
 
 // --- 碰撞檢測 ---
 function isColliding(pX, pZ, w) {
@@ -4041,6 +4093,16 @@ function applyDamage(playerId, dmg, isHeadshot, weaponUsed, attackerId, attacker
       // 💡 【新增】自己死了，死亡數 D + 1
       myPlayer.deaths = (myPlayer.deaths || 0) + 1;
 
+      // 🎯 帶包者死亡掉包並廣播
+      dropSpikeOnDeath(myPlayer.id, myPlayer.x, myPlayer.z);
+
+      // 🎯 死亡掉槍（排除小刀，依你專案實際存目前武器與子彈的變數名稱調整）
+      const activeWeaponId = myPlayer.activeSlot === 'melee'
+        ? 'knife'
+        : (myPlayer.inventory ? myPlayer.inventory[myPlayer.activeSlot] : null);
+      if (activeWeaponId && activeWeaponId !== 'knife') {
+        dropWeaponOnDeath(myPlayer, activeWeaponId);
+      }
     
 
 
@@ -4056,10 +4118,13 @@ function applyDamage(playerId, dmg, isHeadshot, weaponUsed, attackerId, attacker
     if (otherPlayers[playerId].hp <= 0) {
       otherPlayers[playerId].hp = 0; otherPlayers[playerId].isDead = true;
 
-      // 💡 【新增這裡】當遠端玩家死掉時，檢查是不是「你」打死他的？如果是，你的 K + 1！
-      /*if (attackerId === myPlayer.id) {
-        myPlayer.kills = (myPlayer.kills || 0) + 1;
-      }*/
+     const deadEntity = otherPlayers[playerId];
+      if (deadEntity.isBot && (!isMultiplayerGame || isHost)) {
+        dropSpikeOnDeath(playerId, deadEntity.x, deadEntity.z);
+        dropWeaponOnDeath(deadEntity, deadEntity.weapon || 'Vandal');
+      }
+
+
 
       if (otherPlayers[playerId].mesh) { scene.remove(otherPlayers[playerId].mesh); playerMeshes = playerMeshes.filter(m=>m!==otherPlayers[playerId].mesh); otherPlayers[playerId].mesh = null; }
       checkWinCondition();
