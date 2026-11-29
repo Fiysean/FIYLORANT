@@ -3621,20 +3621,28 @@ function updateMovement(dt) {
       if (isColliding(myPlayer.x, nextZ, w)) collideZ = true;
     }
 
-    // 🛡️【修改】所有活著的其他角色（不分敵我）都會產生實體碰撞！
-      const playerBodyRadius = 0.5; // 角色碰撞半徑
-      
-      Object.entries(otherPlayers).forEach(([id, other]) => {
-          // 只要對方死掉或沒有 mesh，就跳過；只要活著，就會擋住！
-          if (other.isDead || !other.mesh) return;
+    // 🛡️ 活著的其他角色（地面與空中都算）：重疊時允許往外移開，不會互相卡死
+    const playerBodyRadius = 0.5;
+    const verticalOverlapHeight = 1.8; // 高度差小於此值代表在同一個高度層（含空中同跳）
 
-          if (Math.hypot(nextX - other.x, myPlayer.z - other.z) < playerBodyRadius) {
-              collideX = true;
-          }
-          if (Math.hypot(myPlayer.x - other.x, nextZ - other.z) < playerBodyRadius) {
-              collideZ = true;
-          }
-      });
+    Object.entries(otherPlayers).forEach(([id, other]) => {
+      if (other.isDead || !other.mesh) return;
+
+      const otherY = other.y ?? other.groundY ?? 0;
+      if (Math.abs((myPlayer.y ?? 0) - otherY) > verticalOverlapHeight) return;
+
+      const curDistX = Math.hypot(myPlayer.x - other.x, myPlayer.z - other.z);
+      const nextDistX = Math.hypot(nextX - other.x, myPlayer.z - other.z);
+      if (nextDistX < playerBodyRadius && nextDistX <= curDistX) {
+        collideX = true;
+      }
+
+      const curDistZ = Math.hypot(myPlayer.x - other.x, myPlayer.z - other.z);
+      const nextDistZ = Math.hypot(myPlayer.x - other.x, nextZ - other.z);
+      if (nextDistZ < playerBodyRadius && nextDistZ <= curDistZ) {
+        collideZ = true;
+      }
+    });
 
 
 
@@ -4149,9 +4157,10 @@ function applyDamage(playerId, dmg, isHeadshot, weaponUsed, attackerId, attacker
     otherPlayers[playerId].hp -= dmg;
     
     if (otherPlayers[playerId].hp <= 0) {
-      otherPlayers[playerId].hp = 0; otherPlayers[playerId].isDead = true;
+      otherPlayers[playerId].hp = 0;
+      otherPlayers[playerId].isDead = true;
 
-     const deadEntity = otherPlayers[playerId];
+      const deadEntity = otherPlayers[playerId];
       if (deadEntity.isBot && (!isMultiplayerGame || isHost)) {
         try {
           dropSpikeOnDeath(playerId, deadEntity.x, deadEntity.z);
@@ -4161,9 +4170,15 @@ function applyDamage(playerId, dmg, isHeadshot, weaponUsed, attackerId, attacker
         }
       }
 
-
-
-      if (otherPlayers[playerId].mesh) { scene.remove(otherPlayers[playerId].mesh); playerMeshes = playerMeshes.filter(m=>m!==otherPlayers[playerId].mesh); otherPlayers[playerId].mesh = null; }
+      const deadMesh = deadEntity.mesh;
+      if (deadMesh) {
+        scene.remove(deadMesh);
+        playerMeshes = playerMeshes.filter(
+          m => m !== deadMesh && m.userData?.playerId !== playerId
+        );
+        deadEntity.mesh = null;
+      }
+      console.log('剩餘 mesh 還在場景嗎？', deadMesh ? scene.children.includes(deadMesh) : '已清空');
       checkWinCondition();
     }
   }
