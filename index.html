@@ -2533,7 +2533,9 @@ else if (data.type === 'get_kicked') {
           if (bot.mesh) {
             scene.remove(bot.mesh);
             if (typeof playerMeshes !== 'undefined') {
-              playerMeshes = playerMeshes.filter(m => m !== bot.mesh);
+              playerMeshes = playerMeshes.filter(
+                m => m !== bot.mesh && m.userData?.playerId !== data.id
+              );
             }
             bot.mesh = null;
           }
@@ -4434,9 +4436,22 @@ function resetRound() {
   document.getElementById('room-tag').innerText = isMultiplayerGame ? `房間對戰 [${myPlayer.team === 'attacker' ? '進攻方' : '防守方'}]` : `單人模式 [${myPlayer.team === 'attacker' ? '進攻方' : '防守方'}]`;
 
   Object.keys(otherPlayers).forEach(id => {
-    otherPlayers[id].isDead = false; otherPlayers[id].hp = 100;
-    if (!otherPlayers[id].mesh) { otherPlayers[id].mesh = createCharacterMesh(otherPlayers[id].team, id); scene.add(otherPlayers[id].mesh); }
-    // 🎯 只要是機器人（isBot），每局重置時通通重設狀態！
+    otherPlayers[id].isDead = false;
+    otherPlayers[id].hp = 100;
+
+    if (otherPlayers[id].mesh) {
+      scene.remove(otherPlayers[id].mesh);
+      if (typeof playerMeshes !== 'undefined') {
+        playerMeshes = playerMeshes.filter(m => m !== otherPlayers[id].mesh);
+      }
+      otherPlayers[id].mesh = null;
+    }
+
+    otherPlayers[id].mesh = createCharacterMesh(otherPlayers[id].team, id);
+    scene.add(otherPlayers[id].mesh);
+    if (typeof playerMeshes !== 'undefined') {
+      playerMeshes.push(otherPlayers[id].mesh);
+    } // 🎯 只要是機器人（isBot），每局重置時通通重設狀態！
 if (otherPlayers[id].isBot) {
   // 取得在大廳的 slotIndex，如果沒有就預設為 2 (X = 0)
   let pData = typeof roomState !== 'undefined' && roomState.players ? roomState.players.find(x => x.id === id) : null;
