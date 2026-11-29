@@ -1696,27 +1696,62 @@ function executeStartGame() {
   startGameFromLobby();
 }
 
-//死亡掉槍
+// 死亡掉槍（名稱不改，優先掉大槍，沒大槍才掉小槍，小刀不掉）
 function dropWeaponOnDeath(entity, weaponId, mag = 30, reserve = 90) {
-  if (!entity || !weaponId || weaponId === 'knife') return;
+  if (!entity) return;
+
+  let targetWeaponId = weaponId;
+  let targetSlot = null;
+
+  // 如果沒有指定 weaponId，就自動依「主武器 > 副武器」挑選
+  if (!targetWeaponId && entity.inventory) {
+    if (entity.inventory.primary) {
+      targetSlot = 'primary';
+      targetWeaponId = entity.inventory.primary;
+    } else if (entity.inventory.secondary) {
+      targetSlot = 'secondary';
+      targetWeaponId = entity.inventory.secondary;
+    }
+  }
+
+  if (!targetWeaponId || targetWeaponId === 'knife') return;
+
+  // 若有對應彈藥與背包槽位，順便取出並清空該槽位
+  let finalMag = mag;
+  let finalReserve = reserve;
+
+  if (entity.ammo && entity.ammo[targetWeaponId]) {
+    finalMag = entity.ammo[targetWeaponId].mag ?? finalMag;
+    finalReserve = entity.ammo[targetWeaponId].reserve ?? finalReserve;
+  }
+
+  if (entity.inventory) {
+    if (!targetSlot) {
+      if (entity.inventory.primary === targetWeaponId) targetSlot = 'primary';
+      else if (entity.inventory.secondary === targetWeaponId) targetSlot = 'secondary';
+    }
+    if (targetSlot) {
+      entity.inventory[targetSlot] = null;
+    }
+  }
 
   const dropId = 'drop_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
   const x = entity.x;
   const z = entity.z;
 
   if (typeof spawnDroppedWeapon === 'function') {
-    spawnDroppedWeapon(dropId, weaponId, x, z, mag, reserve);
+    spawnDroppedWeapon(dropId, targetWeaponId, x, z, finalMag, finalReserve);
   }
 
   if (isMultiplayerGame && conn && conn.open) {
     conn.send({
       type: 'drop_weapon',
       id: dropId,
-      weaponId: weaponId,
+      weaponId: targetWeaponId,
       x: x,
       z: z,
-      mag: mag,
-      reserve: reserve
+      mag: finalMag,
+      reserve: finalReserve
     });
   }
 }
@@ -4097,12 +4132,10 @@ function applyDamage(playerId, dmg, isHeadshot, weaponUsed, attackerId, attacker
       dropSpikeOnDeath(myPlayer.id, myPlayer.x, myPlayer.z);
 
       // 🎯 死亡掉槍（排除小刀，依你專案實際存目前武器與子彈的變數名稱調整）
-      const activeWeaponId = myPlayer.activeSlot === 'melee'
-        ? 'knife'
-        : (myPlayer.inventory ? myPlayer.inventory[myPlayer.activeSlot] : null);
-      if (activeWeaponId && activeWeaponId !== 'knife') {
-        dropWeaponOnDeath(myPlayer, activeWeaponId);
-      }
+      
+      
+        dropWeaponOnDeath(myPlayer);
+      
     
 
 
