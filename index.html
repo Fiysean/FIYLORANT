@@ -4968,7 +4968,9 @@ function updateBotLogic(dt, now, specificBotId = 'bot_1') {
                   let isHead = Math.random() < 0.05; 
                   let dmg = isHead ? 100 : 26;
                   applyDamage(targetEnemy.id, dmg, isHead, 'Vandal', bot.id, bot.name || 'Bot');
-              }
+            
+            
+                }
               bot.lastShot = now;
           }
       } 
@@ -5174,18 +5176,54 @@ function updateBotLogic(dt, now, specificBotId = 'bot_1') {
     let aimYaw = canSeePlayer ? yawToPlayer : Math.atan2(-(targetEnemy.x - bot.x), -(targetEnemy.z - bot.z));
     bot.mesh.rotation.y = aimYaw; bot.yaw = aimYaw; 
     
-    if (canSeePlayer && now - bot.lastShot > 1200) { 
-      playSound('bot_shoot', 0.5, {x: bot.x, y: 0, z: bot.z});
-      let shootDir = new THREE.Vector3(-Math.sin(aimYaw), 0, -Math.cos(aimYaw));
-      createTracerLine(bot.x, 1.5, bot.z, shootDir, false, dist);
-      
-      if (Math.random() < 0.3) { 
-        let isHead = Math.random() < 0.05; 
-        let dmg = isHead ? 100 : 26;
-        applyDamage(targetEnemy.id, dmg, isHead, 'Vandal');
-      }
-      bot.lastShot = now;
+   if (canSeePlayer && targetEnemy && now - bot.lastShot > 1200) {
+  const shootPos = { x: bot.x, y: 0, z: bot.z };
+  const shootDir = new THREE.Vector3(-Math.sin(aimYaw), 0, -Math.cos(aimYaw));
+    console.log('[Bot 開火]', bot.id, '目標:', targetEnemy.id, '距離:', Math.round(dist));
+
+
+  playSound('bot_shoot', 0.5, shootPos);
+  createTracerLine(bot.x, 1.5, bot.z, shootDir, false, dist);
+
+  if (isMultiplayerGame && conn && conn.open) {
+    conn.send({
+      type: 'play_sound',
+      soundType: 'bot_shoot',
+      vol: 0.5,
+      pos: shootPos
+    });
+    conn.send({
+      type: 'shoot_effect',
+      weapon: 'Vandal',
+      x: bot.x,
+      y: 1.5,
+      z: bot.z,
+      dir: { x: shootDir.x, y: shootDir.y, z: shootDir.z },
+      dist: dist
+    });
+  }
+
+  if (Math.random() < 0.3) {
+    const isHead = Math.random() < 0.05;
+    const dmg = isHead ? 100 : 26;
+    applyDamage(targetEnemy.id, dmg, isHead, 'Vandal', bot.id, bot.name || 'Bot');
+
+    // 🎯 如果打中的是遠端客戶端，通知對方扣血，客戶端血量與死亡狀態才會更新
+    if (isMultiplayerGame && conn && conn.open && targetEnemy.id !== myPlayer.id) {
+      conn.send({
+        type: 'hit_player',
+        targetId: targetEnemy.id,
+        damage: dmg,
+        isHeadshot: isHead,
+        weapon: 'Vandal',
+        attackerId: bot.id,
+        attackerName: bot.name || 'Bot'
+      });
     }
+  }
+
+  bot.lastShot = now;
+}
   }
 
   // ==========================================
