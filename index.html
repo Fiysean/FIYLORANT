@@ -4931,7 +4931,7 @@ function updateBotLogic(dt, now, specificBotId = 'bot_1') {
   if (!spike.planted && bot.team === 'attacker') {
       
       // 1. 如果炸彈在地上，必須先走過去撿包！
-      if (spike.isDroppedOnGround) {
+      if (spike.isDroppedOnGround && !spike.carrier) {
           let distToSpike = Math.hypot(spike.x - bot.x, spike.z - bot.z);
           
           if (distToSpike < 2.0) {
@@ -4941,6 +4941,15 @@ function updateBotLogic(dt, now, specificBotId = 'bot_1') {
                   scene.remove(spike.dropMesh);
                   spike.dropMesh = null;
               }
+
+                // 🎯 通知客戶端：地上的包已被撿走，移除 dropMesh
+            if (isMultiplayerGame && conn && conn.open) {
+              conn.send({
+                type: 'spike_pickup',
+                carrier: bot.id
+              });
+            }
+
               pickRandomStrategy(bot);
               console.log(`🤖 [Bot] 成功走到包旁邊並撿起 SPIKE！隨機抽到戰術 [${bot.strategy}] 並出發！`);
           } 
@@ -4979,8 +4988,9 @@ function updateBotLogic(dt, now, specificBotId = 'bot_1') {
           let distToSite = Math.hypot(targetSite.x - bot.x, targetSite.z - bot.z);
           let safePlantRadius = (targetSite.radius || 8.0) - 2.0; 
           let isInsideSite = (distToSite <= safePlantRadius);
+          const hasSpike = (spike.carrier === bot.id);
 
-          if (bot.currentStrategy !== 'get_spike' && isInsideSite) {
+          if (bot.currentStrategy !== 'get_spike' && hasSpike && isInsideSite) {
               bot.path = []; 
 
               if (!bot.isPlanting) {
