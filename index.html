@@ -2412,6 +2412,58 @@ else if (data.type === 'get_kicked') {
       alert(`🏆 比賽結束！${data.winner === 'attacker' ? '進攻方' : '防守方'} 贏得對戰！\n最終比分: ${scoreAttacker} - ${scoreDefender}`); 
       resetMatch(); 
     }
+
+    else if (data.type === 'bot_update') {
+      let bot = otherPlayers[data.id];
+
+      if (!bot) {
+        const mesh = createCharacterMesh(data.team || 'attacker', data.id);
+        mesh.position.set(data.x, 0, data.z);
+        mesh.rotation.y = data.yaw || 0;
+        scene.add(mesh);
+        if (typeof playerMeshes !== 'undefined') playerMeshes.push(mesh);
+
+        otherPlayers[data.id] = {
+          id: data.id,
+          x: data.x,
+          z: data.z,
+          yaw: data.yaw || 0,
+          hp: data.hp !== undefined ? data.hp : 100,
+          team: data.team || 'attacker',
+          mesh: mesh,
+          isDead: !!data.isDead,
+          isBot: true
+        };
+      } else {
+        bot.x = data.x;
+        bot.z = data.z;
+        bot.yaw = data.yaw;
+        bot.hp = data.hp;
+        bot.isDead = !!data.isDead;
+        bot.isBot = true;
+
+        if (bot.isDead) {
+          if (bot.mesh) {
+            scene.remove(bot.mesh);
+            if (typeof playerMeshes !== 'undefined') {
+              playerMeshes = playerMeshes.filter(m => m !== bot.mesh);
+            }
+            bot.mesh = null;
+          }
+        } else {
+          if (!bot.mesh) {
+            bot.mesh = createCharacterMesh(bot.team || 'attacker', data.id);
+            scene.add(bot.mesh);
+            if (typeof playerMeshes !== 'undefined') playerMeshes.push(bot.mesh);
+          }
+          bot.mesh.position.set(data.x, 0, data.z);
+          bot.mesh.rotation.y = data.yaw;
+        }
+      }
+    }
+
+
+
   });
 }
 
@@ -5290,6 +5342,7 @@ function startRenderLoop() {
               conn.send({
                 type: 'bot_update',
                 id: id,
+                team: otherPlayers[id].team,
                 x: otherPlayers[id].x,
                 z: otherPlayers[id].z,
                 yaw: otherPlayers[id].yaw,
