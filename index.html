@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>FIYLORANT v26.11.8</title>
+  <title>FIYLORANT v26.11.9</title>
   <style>
 
     /* 仿特戰英豪對戰報告面板（移到畫面中間偏右） */
@@ -309,7 +309,7 @@
 <div id="main-menu" class="overlay">
   <div class="panel">
     <h1>FIYLORANT</h1>
-    <p>v26.11.8</p>
+    <p>v26.11.9</p>
     
     <div class="form-group">
       <label>玩家暱稱</label>
@@ -348,7 +348,7 @@
   <!-- 標題與版本號 -->
   <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 8px; margin-bottom: 10px;">
     <span style="color: #00ffcc; font-weight: bold; font-size: 14px;">📢 版本更新公告</span>
-    <span style="font-size: 11px; background: rgba(0,255,204,0.15); color: #00ffcc; padding: 2px 6px; border-radius: 4px;">v26.11.8</span>
+    <span style="font-size: 11px; background: rgba(0,255,204,0.15); color: #00ffcc; padding: 2px 6px; border-radius: 4px;">v26.11.9</span>
   </div>
 
   <!-- 更新內容清單 -->
@@ -358,14 +358,15 @@
 
     <div>
       <strong style="color: #fff;">🔧 優化功能</strong>
-      <p style="margin: 3px 0 0 0;">1.修復回合結束後重複計分的問題。</p>
-      <p style="margin: 3px 0 0 0;">2.優化角色移動與碰撞檢測，提升遊戲流暢度。</p>
+      <p style="margin: 3px 0 0 0;">1.修復多人模式戰報無法區分不同電腦暱稱的問題。</p>
+      <p style="margin: 3px 0 0 0;">2.修復電腦在多人模式下無法正確撿包的問題。</p>
+      <p style="margin: 3px 0 0 0;">3.修復多人模式換邊後角色模型顏色沒有變更的問題。</p>
     </div>
 
     <div>
       <strong style="color: #fff;">📢 新增功能</strong>
-      <p style="margin: 3px 0 0 0;">1.在局內esc菜單中可以調整滑鼠靈敏度與聲音設定。</p>
-      <p style="margin: 3px 0 0 0;">2.支援 10 秒投票機制、房主/客戶端雙端同步、正式暫停正計時與解除準備。</p>
+      <p style="margin: 3px 0 0 0;">1.在局內死亡會掉槍掉包。</p>
+      
       
     </div>
     
@@ -5061,90 +5062,117 @@ function updateBotLogic(dt, now, specificBotId = 'bot_1') {
   // 🎯 進攻方（Attacker）邏輯
   // ==========================================
   if (!spike.planted && bot.team === 'attacker') {
-      
-      // 1. 如果炸彈在地上，必須先走過去撿包！
-      if (spike.isDroppedOnGround && !spike.carrier) {
+      if (!bot.hasChosenRoundStrategy) {
+          pickRandomStrategy(bot);
+      }
+
+      // 1. 看到敵人時優先轉向與開火（即使正在去撿包也能插隊交火）
+      if (canSeePlayer && targetEnemy) {
+          bot.isPlanting = false;
+          bot.plantTimer = 0;
+
+          let aimYaw = yawToPlayer;
+          bot.mesh.rotation.y = aimYaw;
+          bot.yaw = aimYaw;
+          if (now - bot.lastShot > 1200) {
+              playSound('bot_shoot', 0.5, { x: bot.x, y: 0, z: bot.z });
+              let shootDir = new THREE.Vector3(-Math.sin(aimYaw), 0, -Math.cos(aimYaw));
+              createTracerLine(bot.x, 1.5, bot.z, shootDir, false, dist);
+              if (Math.random() < 0.3) {
+                  let isHead = Math.random() < 0.05;
+                  let dmg = isHead ? 100 : 26;
+                  applyDamage(targetEnemy.id, dmg, isHead, 'vandal', bot.id, bot.name || 'Bot');
+              }
+              bot.lastShot = now;
+          }
+      }
+      // 2. 沒看到敵人，且炸彈在地上無人拿 -> 用路徑點走過去撿包，不跑包點/安包邏輯
+      else if (spike.isDroppedOnGround && !spike.carrier) {
           let distToSpike = Math.hypot(spike.x - bot.x, spike.z - bot.z);
-          
+
           if (distToSpike < 2.0) {
               spike.isDroppedOnGround = false;
-              spike.carrier = bot.id; 
+              spike.carrier = bot.id;
               if (spike.dropMesh) {
                   scene.remove(spike.dropMesh);
                   spike.dropMesh = null;
               }
 
-                // 🎯 通知客戶端：地上的包已被撿走，移除 dropMesh
-            if (isMultiplayerGame && conn && conn.open) {
-              conn.send({
-                type: 'spike_pickup',
-                carrier: bot.id
-              });
-            }
+              // 🎯 通知客戶端：地上的包已被撿走，移除 dropMesh
+              if (isMultiplayerGame && conn && conn.open) {
+                  conn.send({
+                      type: 'spike_pickup',
+                      carrier: bot.id
+                  });
+              }
 
+              bot.path = [];
               pickRandomStrategy(bot);
+              bot.currentStrategy = bot.strategy;
               console.log(`🤖 [Bot] 成功走到包旁邊並撿起 SPIKE！隨機抽到戰術 [${bot.strategy}] 並出發！`);
-          } 
-          else {
-              bot.currentStrategy = 'get_spike';
-              moveBotTowards(bot, spike.x, spike.z, dt, 1.5);
-          }
-          return;
-      }
-      else if (!bot.hasChosenRoundStrategy) {
-          pickRandomStrategy(bot);
-      }
+          } else {
+              if (bot.currentStrategy !== 'get_spike' || !bot.path || bot.path.length === 0) {
+                  bot.currentStrategy = 'get_spike';
+                  const startNodeId = getNearestNode(bot.x, bot.z);
+                  const goalNodeId = getNearestNode(spike.x, spike.z);
+                  const plannedPath = (typeof findPath === 'function') ? findPath(startNodeId, goalNodeId) : [];
+                  bot.path = Array.isArray(plannedPath) ? plannedPath : [];
+              }
 
-      if (canSeePlayer && targetEnemy) {
-          bot.isPlanting = false; 
-          bot.plantTimer = 0;
+              let movedByWaypoint = false;
+              if (bot.path && bot.path.length > 0 && typeof navNodes !== 'undefined') {
+                  const wp = navNodes.find(n => n.id === bot.path[0]);
+                  if (wp && typeof wp.x !== 'undefined' && typeof wp.z !== 'undefined') {
+                      movedByWaypoint = true;
+                      if (moveBotTowards(bot, wp.x, wp.z, dt, 1.5)) {
+                          bot.path.shift();
+                      }
+                  } else {
+                      bot.path = [];
+                  }
+              }
 
-          let aimYaw = yawToPlayer;
-          bot.mesh.rotation.y = aimYaw; bot.yaw = aimYaw; 
-          if (now - bot.lastShot > 1200) { 
-              playSound('bot_shoot', 0.5, {x: bot.x, y: 0, z: bot.z});
-              let shootDir = new THREE.Vector3(-Math.sin(aimYaw), 0, -Math.cos(aimYaw));
-              createTracerLine(bot.x, 1.5, bot.z, shootDir, false, dist);
-              if (Math.random() < 0.3) { 
-                  let isHead = Math.random() < 0.05; 
-                  let dmg = isHead ? 100 : 26;
-                  applyDamage(targetEnemy.id, dmg, isHead, 'vandal', bot.id, bot.name || 'Bot');
-            
-            
-                }
-              bot.lastShot = now;
+              if (!movedByWaypoint) {
+                  moveBotTowards(bot, spike.x, spike.z, dt, 1.5);
+              }
+              console.log('[get_spike]', bot.id, 'path:', bot.path, 'spike:', spike.x, spike.z);
           }
-      } 
+      }
+      // 3. 沒看到敵人，且包不在地上等撿 -> 走包點 / 安包
       else {
+          if (bot.currentStrategy === 'get_spike') {
+              bot.currentStrategy = bot.strategy || 'site_A';
+              bot.path = [];
+          }
+
           let targetSite = (bot.currentStrategy === 'site_B') ? sites.B : sites.A;
           let distToSite = Math.hypot(targetSite.x - bot.x, targetSite.z - bot.z);
-          let safePlantRadius = (targetSite.radius || 8.0) - 2.0; 
+          let safePlantRadius = (targetSite.radius || 8.0) - 2.0;
           let isInsideSite = (distToSite <= safePlantRadius);
           const hasSpike = (spike.carrier === bot.id);
 
-          if (bot.currentStrategy !== 'get_spike' && hasSpike && isInsideSite) {
-              bot.path = []; 
+          if (hasSpike && isInsideSite) {
+              bot.path = [];
 
               if (!bot.isPlanting) {
-                  bot.isPlanting = true; 
+                  bot.isPlanting = true;
                   bot.plantTimer = 0;
                   console.log("💣 [安包準備] 進入包點內，開始進行 4 秒安包倒數...");
               }
-              
+
               bot.plantTimer += dt;
               if (bot.plantTimer >= 4.0) {
                   plantSpike(bot.x, bot.z, true);
-                  bot.isPlanting = false; 
+                  bot.isPlanting = false;
                   bot.plantTimer = 0;
                   bot.currentStrategy = 'defend_spike';
                   console.log("✅ [安包完成] 成功在站立位置安裝 Spike！轉為守包狀態！");
               }
-          } 
-          else {
+          } else {
               if (bot.isPlanting) {
                   console.log("⚠️ [安包中斷] 離開了包點範圍，安包進度歸零！");
               }
-              bot.isPlanting = false; 
+              bot.isPlanting = false;
               bot.plantTimer = 0;
 
               if (bot.path && bot.path.length > 0) {
@@ -5152,18 +5180,18 @@ function updateBotLogic(dt, now, specificBotId = 'bot_1') {
                   let wp = navNodes.find(n => n.id === nextNodeId);
                   if (wp && typeof wp.x !== 'undefined' && typeof wp.z !== 'undefined') {
                       if (moveBotTowards(bot, wp.x, wp.z, dt, 1.0)) {
-                          bot.path.shift(); 
+                          bot.path.shift();
                       }
                   } else {
                       bot.path = [];
                   }
-              } else if (bot.currentStrategy !== 'get_spike') {
+              } else {
                   let siteNodeId = (bot.currentStrategy === 'site_B') ? 6 : 5;
                   bot.path = findPath(getNearestNode(bot.x, bot.z), siteNodeId) || [];
               }
           }
       }
-      return; 
+      return;
   }
 
   // ==========================================
@@ -5563,33 +5591,25 @@ function onWindowResize() { camera.aspect = window.innerWidth / window.innerHeig
 // 1. 記錄傷害的函式
 function recordDamage(attackerId, targetId, targetName, damage, hitPart, weaponUsed) {
   // 排除自己打自己的無效數據
-  if (attackerId === targetId) return;
+  if (!attackerId || !targetId || attackerId === targetId) return;
   if (attackerId === myPlayer.id && targetId === myPlayer.id) return;
 
-  // 1. 決定對手 ID
+  // 1. 決定對手 ID（每隻 Bot 或每位玩家各自獨立用自己的 ID 當 key，不合併）
   let enemyId = (attackerId === myPlayer.id) ? targetId : attackerId;
-  if (enemyId === myPlayer.id) {
-    enemyId = (attackerId === myPlayer.id) ? targetId : attackerId;
-  }
+  if (!enemyId || enemyId === myPlayer.id) return;
 
-  // 防呆：合併現有對象
-  let existingKeys = Object.keys(currentRoundCombatData);
-  if (existingKeys.length > 0 && !currentRoundCombatData[enemyId]) {
-    enemyId = existingKeys[0];
-  }
+  // 🎯 抓取該特定對手的名稱，避免隨便抓別人的名字蓋過來
+  let realName = '';
 
-  // 🎯 絕對強制的名稱抓取邏輯
-  let realName = 'Agent_1';
-  
   // 優先順序 1：從函式直接傳進來的 targetName / attackerName
   if (targetName && targetName !== 'Agent_1' && targetName !== '敵人') {
     realName = targetName;
-  } 
+  }
   // 優先順序 2：從 otherPlayers 裡面找
-  else if (otherPlayers[enemyId] && otherPlayers[enemyId].name && otherPlayers[enemyId].name !== 'Agent_1') {
+  else if (otherPlayers[enemyId] && otherPlayers[enemyId].name) {
     realName = otherPlayers[enemyId].name;
-  } 
-  // 優先順序 3：從 roomState.players 裡面直接對應 ID 抓名字（保證抓到大廳設定的名稱！）
+  }
+  // 優先順序 3：從 roomState.players 裡面直接對應 ID 抓名字
   else if (roomState && roomState.players) {
     let pObj = roomState.players.find(x => x.id === enemyId);
     if (pObj && pObj.name) {
@@ -5597,25 +5617,24 @@ function recordDamage(attackerId, targetId, targetName, damage, hitPart, weaponU
     }
   }
 
-  // 如果還是找不到，抓 otherPlayers 裡面任何一個不是 Agent 的名字
-  if (realName === 'Agent_1') {
-    let altKey = Object.keys(otherPlayers).find(k => otherPlayers[k].name && otherPlayers[k].name !== 'Agent_1');
-    if (altKey) {
-      realName = otherPlayers[altKey].name;
-    }
+  // 如果還是沒有名字，就用短 ID 區分每隻電腦（例如 Bot_jtmn），不會混成同一個
+  if (!realName) {
+    realName = `Bot_${String(enemyId).slice(-4)}`;
   }
 
   // 如果該對手的戰報結構還不存在，初始化它
   if (!currentRoundCombatData[enemyId]) {
     currentRoundCombatData[enemyId] = {
       name: realName,
-      myWeapon: '',     
-      enemyWeapon: '',  
+      myWeapon: '',
+      enemyWeapon: '',
       dealtDmg: 0,
       hits: { head: 0, body: 0, leg: 0 },
       takenDmg: 0,
       takenHits: { head: 0, body: 0, leg: 0 }
     };
+  } else if (realName) {
+    currentRoundCombatData[enemyId].name = realName;
   }
   
   // 🎯 隨時更新為最新、最正確的真實暱稱
