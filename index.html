@@ -342,41 +342,181 @@
     </div>
     <button class="btn-secondary" style="width: 100%;" onclick="joinRoom()">加入房間</button>
     
-    <!-- 📢 主頁右側公告面板 -->
-<div id="home-patch-notes" style="position: absolute; right: 30px; top: 100px; width: 320px; max-height: 400px; background: rgba(15, 20, 29, 0.85); border: 1px solid rgba(0,255,204,0.3); border-radius: 6px; padding: 15px; color: #fff; z-index: 1000; backdrop-filter: blur(5px); font-family: sans-serif; text-align: left;">
-  
-  <!-- 標題與版本號 -->
-  <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 8px; margin-bottom: 10px;">
-    <span style="color: #00ffcc; font-weight: bold; font-size: 14px;">📢 版本更新公告</span>
-    <span style="font-size: 11px; background: rgba(0,255,204,0.15); color: #00ffcc; padding: 2px 6px; border-radius: 4px;">v26.11.9</span>
-  </div>
-
-  <!-- 更新內容清單 -->
-  <div style="font-size: 12px; color: #bcbcbc; display: flex; flex-direction: column; gap: 10px; max-height: 300px; overflow-y: auto;">
-
-     
-
-    <div>
-      <strong style="color: #fff;">🔧 優化功能</strong>
-      <p style="margin: 3px 0 0 0;">1.修復多人模式戰報無法區分不同電腦暱稱的問題。</p>
-      <p style="margin: 3px 0 0 0;">2.修復電腦在多人模式下無法正確撿包的問題。</p>
-      <p style="margin: 3px 0 0 0;">3.修復多人模式換邊後角色模型顏色沒有變更的問題。</p>
-    </div>
-
-    <div>
-      <strong style="color: #fff;">📢 新增功能</strong>
-      <p style="margin: 3px 0 0 0;">1.在局內死亡會掉槍掉包。</p>
+        <!-- 📢 主頁右側公告面板 -->
+    <div id="home-patch-notes" style="position: fixed; right: 30px; top: 100px; width: 320px; max-height: 420px; background: rgba(15, 20, 29, 0.88); border: 1px solid rgba(0,255,204,0.3); border-radius: 6px; padding: 15px; color: #fff; z-index: 1500; backdrop-filter: blur(5px); font-family: sans-serif; text-align: left;">
       
-      
+      <!-- 標題與版本日誌按鈕 -->
+      <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 8px; margin-bottom: 10px;">
+        <button id="patch-log-toggle-btn" type="button" onclick="togglePatchLogView()" style="background: rgba(0,255,204,0.12); border: 1px solid rgba(0,255,204,0.4); color: #00ffcc; font-weight: bold; font-size: 13px; padding: 4px 10px; border-radius: 4px; cursor: pointer;">
+          版本日誌
+        </button>
+        <span id="patch-current-version" style="font-size: 11px; background: rgba(0,255,204,0.15); color: #00ffcc; padding: 2px 6px; border-radius: 4px;">v26.11.9</span>
+      </div>
+
+      <!-- 視圖 1：預設直接顯示當前最新版本 -->
+      <div id="patch-latest-view" style="font-size: 12px; color: #bcbcbc; display: flex; flex-direction: column; gap: 10px; max-height: 320px; overflow-y: auto;">
+        <div>
+          <strong style="color: #fff;">🔧 優化功能</strong>
+          <p style="margin: 3px 0 0 0;">1. 修復多人模式戰報無法區分不同電腦暱稱的問題。</p>
+          <p style="margin: 3px 0 0 0;">2. 修復電腦在多人模式下無法正確撿包的問題。</p>
+          <p style="margin: 3px 0 0 0;">3. 修復多人模式換邊後角色模型顏色沒有變更的問題。</p>
+        </div>
+
+        <div>
+          <strong style="color: #fff;">📢 新增功能</strong>
+          <p style="margin: 3px 0 0 0;">1. 在局內死亡會掉槍掉包。</p>
+        </div>
+      </div>
+
+      <!-- 視圖 2：點「版本日誌」後進入（由新到舊，最新版預設展開、舊版點版本號展開） -->
+      <div id="patch-archive-view" style="display: none; font-size: 12px; color: #bcbcbc; max-height: 320px; overflow-y: auto; padding-right: 4px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+          <span style="font-size: 11px; color: #8b978f;">由最新往下滑，舊版點擊展開</span>
+          <button type="button" onclick="togglePatchLogView(false)" style="background: transparent; border: 1px solid rgba(255,255,255,0.2); color: #ddd; font-size: 11px; padding: 2px 7px; border-radius: 4px; cursor: pointer;">
+            ← 當前版本
+          </button>
+        </div>
+
+        <div id="patch-version-list" style="display: flex; flex-direction: column; gap: 8px;">
+          
+          <!-- v26.11.9（最新：預設展開） -->
+          <div class="patch-version-item" style="border: 1px solid rgba(0,255,204,0.25); border-radius: 5px; background: rgba(255,255,255,0.03); overflow: hidden;">
+            <button type="button" onclick="toggleVersionAccordion(this)" style="width: 100%; display: flex; justify-content: space-between; align-items: center; background: rgba(0,255,204,0.08); border: none; color: #00ffcc; padding: 7px 10px; font-size: 12px; font-weight: bold; cursor: pointer; text-align: left;">
+              <span>v26.11.9（最新）</span>
+              <span class="accordion-arrow">▾</span>
+            </button>
+            <div class="patch-version-body" style="padding: 8px 10px; display: flex; flex-direction: column; gap: 8px;">
+              <div>
+                <strong style="color: #fff;">🔧 優化功能</strong>
+                <p style="margin: 3px 0 0 0;">1. 修復多人模式戰報無法區分不同電腦暱稱的問題。</p>
+                <p style="margin: 3px 0 0 0;">2. 修復電腦在多人模式下無法正確撿包的問題。</p>
+                <p style="margin: 3px 0 0 0;">3. 修復多人模式換邊後角色模型顏色沒有變更的問題。</p>
+              </div>
+              <div>
+                <strong style="color: #fff;">📢 新增功能</strong>
+                <p style="margin: 3px 0 0 0;">1. 在局內死亡會掉槍掉包。</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- v26.11.8 -->
+          <div class="patch-version-item" style="border: 1px solid rgba(255,255,255,0.12); border-radius: 5px; background: rgba(255,255,255,0.02); overflow: hidden;">
+            <button type="button" onclick="toggleVersionAccordion(this)" style="width: 100%; display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.04); border: none; color: #e0e0e0; padding: 7px 10px; font-size: 12px; font-weight: bold; cursor: pointer; text-align: left;">
+              <span>v26.11.8</span>
+              <span class="accordion-arrow">▸</span>
+            </button>
+            <div class="patch-version-body" style="display: none; padding: 8px 10px; flex-direction: column; gap: 8px;">
+              <div>
+                <strong style="color: #fff;">🔧 優化功能</strong>
+                <p style="margin: 3px 0 0 0;">1. 修復換隊時角色與陣營狀態異常的問題。</p>
+                <p style="margin: 3px 0 0 0;">2. 修復部分畫面與資訊顯示錯誤。</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- v26.11.7 -->
+          <div class="patch-version-item" style="border: 1px solid rgba(255,255,255,0.12); border-radius: 5px; background: rgba(255,255,255,0.02); overflow: hidden;">
+            <button type="button" onclick="toggleVersionAccordion(this)" style="width: 100%; display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.04); border: none; color: #e0e0e0; padding: 7px 10px; font-size: 12px; font-weight: bold; cursor: pointer; text-align: left;">
+              <span>v26.11.7</span>
+              <span class="accordion-arrow">▸</span>
+            </button>
+            <div class="patch-version-body" style="display: none; padding: 8px 10px; flex-direction: column; gap: 8px;">
+              <div>
+                <strong style="color: #fff;">📢 新增功能</strong>
+                <p style="margin: 3px 0 0 0;">1. 開放多人連線模式加入電腦（AI）對戰。</p>
+              </div>
+              <div>
+                <strong style="color: #fff;">🔧 優化功能</strong>
+                <p style="margin: 3px 0 0 0;">1. 修復進攻方電腦在未持有 Spike 時仍嘗試安裝炸彈的問題。</p>
+                <p style="margin: 3px 0 0 0;">2. 優化多人連線下客戶端同步電腦移動與射擊的表現。</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- v26.11.6 -->
+          <div class="patch-version-item" style="border: 1px solid rgba(255,255,255,0.12); border-radius: 5px; background: rgba(255,255,255,0.02); overflow: hidden;">
+            <button type="button" onclick="toggleVersionAccordion(this)" style="width: 100%; display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.04); border: none; color: #e0e0e0; padding: 7px 10px; font-size: 12px; font-weight: bold; cursor: pointer; text-align: left;">
+              <span>v26.11.6</span>
+              <span class="accordion-arrow">▸</span>
+            </button>
+            <div class="patch-version-body" style="display: none; padding: 8px 10px; flex-direction: column; gap: 8px;">
+              <div>
+                <strong style="color: #fff;">🔧 優化功能</strong>
+                <p style="margin: 3px 0 0 0;">1. 優化角色移動與牆體碰撞判定，減少卡牆狀況。</p>
+                <p style="margin: 3px 0 0 0;">2. 關閉同隊誤傷（友軍傷害），避免誤擊隊友。</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- v26.11.5 -->
+          <div class="patch-version-item" style="border: 1px solid rgba(255,255,255,0.12); border-radius: 5px; background: rgba(255,255,255,0.02); overflow: hidden;">
+            <button type="button" onclick="toggleVersionAccordion(this)" style="width: 100%; display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.04); border: none; color: #e0e0e0; padding: 7px 10px; font-size: 12px; font-weight: bold; cursor: pointer; text-align: left;">
+              <span>v26.11.5</span>
+              <span class="accordion-arrow">▸</span>
+            </button>
+            <div class="patch-version-body" style="display: none; padding: 8px 10px; flex-direction: column; gap: 8px;">
+              <div>
+                <strong style="color: #fff;">🟢 戰術暫停系統上線</strong>
+                <p style="margin: 3px 0 0 0;">支援 10 秒投票機制、房主／客戶端雙端同步、正式暫停正計時與解除準備。</p>
+              </div>
+              <div>
+                <strong style="color: #fff;">🔧 體驗與防護優化</strong>
+                <p style="margin: 3px 0 0 0;">修復回合結束後重複計分的問題。</p>
+              </div>
+              <div>
+                <strong style="color: #fff;">📢 新增靈敏度與聲音調整</strong>
+                <p style="margin: 3px 0 0 0;">在局內 ESC 選單中可調整滑鼠靈敏度與聲音設定。</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- v26.11.3 -->
+          <div class="patch-version-item" style="border: 1px solid rgba(255,255,255,0.12); border-radius: 5px; background: rgba(255,255,255,0.02); overflow: hidden;">
+            <button type="button" onclick="toggleVersionAccordion(this)" style="width: 100%; display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.04); border: none; color: #e0e0e0; padding: 7px 10px; font-size: 12px; font-weight: bold; cursor: pointer; text-align: left;">
+              <span>v26.11.3</span>
+              <span class="accordion-arrow">▸</span>
+            </button>
+            <div class="patch-version-body" style="display: none; padding: 8px 10px; flex-direction: column; gap: 8px;">
+              <div>
+                <strong style="color: #fff;">📢 新增功能</strong>
+                <p style="margin: 3px 0 0 0;">1. 新增 Tab 計分板功能。</p>
+                <p style="margin: 3px 0 0 0;">2. 新增回合開始前的 6 秒買槍／準備緩衝時間。</p>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
     </div>
-    
   </div>
 </div>
 
 
-    <div id="menu-status" style="margin-top: 10px; font-size: 12px; color: #ffaa00;"></div>
-  </div>
-</div>
+<script>
+  function togglePatchLogView(forceShowArchive) {
+    const latestView = document.getElementById('patch-latest-view');
+    const archiveView = document.getElementById('patch-archive-view');
+    if (!latestView || !archiveView) return;
+
+    const isArchiveOpen = archiveView.style.display !== 'none';
+    const nextShowArchive = (typeof forceShowArchive === 'boolean') ? forceShowArchive : !isArchiveOpen;
+
+    latestView.style.display = nextShowArchive ? 'none' : 'flex';
+    archiveView.style.display = nextShowArchive ? 'block' : 'none';
+  }
+
+  function toggleVersionAccordion(btnEl) {
+    const item = btnEl.closest('.patch-version-item');
+    if (!item) return;
+    const body = item.querySelector('.patch-version-body');
+    const arrow = btnEl.querySelector('.accordion-arrow');
+    if (!body) return;
+
+    const isOpen = body.style.display !== 'none';
+    body.style.display = isOpen ? 'none' : 'flex';
+    if (arrow) arrow.textContent = isOpen ? '▸' : '▾';
+  }
+</script>
 
 <!-- 房間等待大廳 UI (5v5 特戰風) -->
 <div id="lobby-menu" class="overlay" style="display: none; background: rgba(15, 25, 35, 0.95); flex-direction: column; align-items: center; justify-content: center; z-index: 1000;">
@@ -787,6 +927,16 @@ function updateScoreboardData() {
       });
     });
   }
+
+  // 👇 加在這裡：按 Tab 打開計分板時，先看 Console 裡 Bot 的 kills / deaths 有沒有變
+  console.log('計分板資料:', Object.values(otherPlayers || {}).map(p => ({
+    id: p.id,
+    name: p.name,
+    isBot: p.isBot,
+    kills: p.kills,
+    deaths: p.deaths,
+    assists: p.assists
+  })));
 
   // 💡 【補上這一段】把收集到的玩家資料動態生成 HTML 填入計分板表格中！
   allPlayers.forEach(p => {
@@ -1333,7 +1483,7 @@ document.getElementById('btnConfirmExitYes').addEventListener('click', () => {
 document.getElementById('btnPauseGame').addEventListener('click', () => {
   toggleEscMenu(false);
   // TODO: 這裡之後可以串接我們剛剛討論的「發起暫停投票」機制！
-  console.log("玩家點擊了暫停遊戲");
+  //console.log("玩家點擊了暫停遊戲");
 });
 
 // 💡 1. 退出遊戲功能
@@ -1895,7 +2045,7 @@ function findPath(start, target) {
 
 // 1. 【Rush A 或 Rush B】直接以最快速度直線衝點
 function getAttackerRushPath(bot, site) {
-  console.log("電腦選擇直接 Rush " + site + " 點");
+  //console.log("電腦選擇直接 Rush " + site + " 點");
   let startNode = getNearestNode(bot.x, bot.z);
   let targetNode = (site === 'A') ? 5 : 6; // A點中心(5) 或 B點中心(6)
   let path = findPath(startNode, targetNode);
@@ -1904,7 +2054,7 @@ function getAttackerRushPath(bot, site) {
 
 // 2. 【慢打策略】先到中路或進攻口附近集合/蹲點
 function getAttackerSlowPlayPath(bot) {
-  console.log("電腦選擇慢打策略，前往中路集合");
+  //console.log("電腦選擇慢打策略，前往中路集合");
   let startNode = getNearestNode(bot.x, bot.z); 
   let gatheringNodes = [10, 11, 27]; // 中路集合點
   let targetNode = gatheringNodes[Math.floor(Math.random() * gatheringNodes.length)];
@@ -1915,7 +2065,7 @@ function getAttackerSlowPlayPath(bot) {
 
 // 3. 【先控 A / B 大路】先走到外側大路通道口 (A大: 16, B大: 19) 進行控場
 function getAttackerControlLongPath(bot, site) {
-  console.log("電腦選擇先控制 " + site + " 大路口");
+  //console.log("電腦選擇先控制 " + site + " 大路口");
   let startNode = getNearestNode(bot.x, bot.z);
   let longNode = (site === 'A') ? 16 : 19; // A大(16) 或 B大(19) 口
   
@@ -1932,7 +2082,7 @@ function getAttackerControlLongPath(bot, site) {
 
 // 4. 【中路轉 A/B 小進點】從中路打進去，並依照順序經過指定經由點夾擊
 function getAttackerMidSplitPath(bot, site) {
-  console.log("電腦選擇中路轉 " + site + " 小進點");
+  //console.log("電腦選擇中路轉 " + site + " 小進點");
   let startNode = getNearestNode(bot.x, bot.z);
   let midNode = 27; // 中路核心點
   let targetSiteNode = (site === 'A') ? 5 : 6;
@@ -2513,6 +2663,7 @@ else if (data.type === 'get_kicked') {
 
         otherPlayers[data.id] = {
           id: data.id,
+          name: data.name || data.id,
           x: data.x,
           z: data.z,
           yaw: data.yaw || 0,
@@ -2520,7 +2671,10 @@ else if (data.type === 'get_kicked') {
           team: data.team || 'attacker',
           mesh: mesh,
           isDead: !!data.isDead,
-          isBot: true
+          isBot: true,
+          kills: typeof data.kills === 'number' ? data.kills : 0,
+          deaths: typeof data.deaths === 'number' ? data.deaths : 0,
+          assists: typeof data.assists === 'number' ? data.assists : 0
         };
       } else {
         bot.x = data.x;
@@ -2529,6 +2683,17 @@ else if (data.type === 'get_kicked') {
         bot.hp = data.hp;
         bot.isDead = !!data.isDead;
         bot.isBot = true;
+        if (data.name) bot.name = data.name;
+
+        // 💡 若封包有帶 KDA 就同步，沒帶就保留本地已累加的值
+        if (typeof data.kills === 'number') bot.kills = data.kills;
+        else if (typeof bot.kills !== 'number') bot.kills = 0;
+
+        if (typeof data.deaths === 'number') bot.deaths = data.deaths;
+        else if (typeof bot.deaths !== 'number') bot.deaths = 0;
+
+        if (typeof data.assists === 'number') bot.assists = data.assists;
+        else if (typeof bot.assists !== 'number') bot.assists = 0;
 
         if (bot.isDead) {
           if (bot.mesh) {
@@ -3002,7 +3167,7 @@ function initEngine() {
   // 🎯 2. 關鍵補強：同步瀏覽器的滑鼠鎖定狀態到 isLocked 變數
   document.addEventListener('pointerlockchange', () => { 
     isLocked = (document.pointerLockElement === document.body);
-    console.log("🎯 滑鼠鎖定狀態更新：", isLocked);
+    // console.log("🎯 滑鼠鎖定狀態更新：", isLocked);
   });
 }
 
@@ -3399,7 +3564,7 @@ function switchWeapon(slotId) {
   // 💡 如果按下 4 號鍵，直接強制指定切到 spike！不管三七二十一，只要身上有包就直接切過去！
   if (slotId === 4) {
     if (!myPlayer.inventory.spike) {
-      console.log("⚠️ 身上沒有 Spike，無法切換！");
+      //  console.log("⚠️ 身上沒有 Spike，無法切換！");
       return;
     }
     myPlayer.activeSlot = 'spike';
@@ -3780,7 +3945,7 @@ function performMeleeAttack(knifeStats) {
         // 3. 計算點積
         let dotVal = enemyForward.dot(fromTargetToMe);
 
-        console.log("--- 最終背刀測試 ---", { dotVal, hitPart });
+        //  console.log("--- 最終背刀測試 ---", { dotVal, hitPart });
 
         // 4. 邏輯判定：
         // 當你在他正面時，點積是正數 (> 0.2)
@@ -3988,7 +4153,7 @@ function executeRaycastShot(weapon, dir, isPellet) {
       if (otherPlayers[hitId]) {
         // 先記錄他原本有沒有死
         let wasDead = otherPlayers[hitId].isDead;
-        console.log("🎯 [偵測] 打中玩家:", hitId, "打之前是否已經死掉:", wasDead, "當前血量:", otherPlayers[hitId].hp);
+        // console.log("🎯 [偵測] 打中玩家:", hitId, "打之前是否已經死掉:", wasDead, "當前血量:", otherPlayers[hitId].hp);
 
         // 執行扣血
         applyDamage(hitId, dmg, isHead, weapon.name, myPlayer.id, myPlayer.name);
@@ -3996,12 +4161,12 @@ function executeRaycastShot(weapon, dir, isPellet) {
         let enemyName = otherPlayers[hitId].name || 'Agent_1';
         recordDamage(myPlayer.id, hitId, enemyName, dmg, hitPart, weapon.name);
 
-        console.log("💀 [偵測] 扣血後，是否變成死掉:", otherPlayers[hitId].isDead, "剩餘血量:", otherPlayers[hitId].hp);
+        // console.log("💀 [偵測] 扣血後，是否變成死掉:", otherPlayers[hitId].isDead, "剩餘血量:", otherPlayers[hitId].hp);
 
         // 💡 如果他原本沒死，但扣血後變成死了（isDead），代表這一槍是你親手收掉他的！
         if (!wasDead && otherPlayers[hitId].isDead) {
           myPlayer.kills = (myPlayer.kills || 0) + 1;
-          console.log("🎉 [成功加分] 你的 K 增加了！目前 K =", myPlayer.kills);
+          // console.log("🎉 [成功加分] 你的 K 增加了！目前 K =", myPlayer.kills);
 
         }
       } 
@@ -4124,7 +4289,6 @@ function applyDamage(playerId, dmg, isHeadshot, weaponUsed, attackerId, attacker
     let realAttackerName = attackerName || (otherPlayers[realAttackerId] ? otherPlayers[realAttackerId].name : '敵人');
     let finalWeapon = weaponUsed || 'Vandal';
     
-    // 💡 修正部位判定：如果是小刀背刺（dmg === 100），部位直接標記為背部或直接傳入，避免被誤當成 head/body
     let hitLocation = (dmg === 100) ? 'body' : (isHeadshot ? 'head' : 'body');
     
     recordDamage(realAttackerId, myPlayer.id, realAttackerName, dmg, hitLocation, finalWeapon);
@@ -4136,19 +4300,21 @@ function applyDamage(playerId, dmg, isHeadshot, weaponUsed, attackerId, attacker
       myPlayer.isDead = true; 
       document.getElementById('hp-val').innerText = 'DEAD'; 
       
-      // 💡 【新增】自己死了，死亡數 D + 1
+      // 自己死了，死亡數 D + 1
       myPlayer.deaths = (myPlayer.deaths || 0) + 1;
+
+      // 💡 若擊殺者是 Bot，幫該 Bot 擊殺數 K + 1
+      if (attackerId && otherPlayers[attackerId] && otherPlayers[attackerId].isBot) {
+        otherPlayers[attackerId].kills = (otherPlayers[attackerId].kills || 0) + 1;
+      }
+
+      if (typeof updateScoreboardData === 'function') updateScoreboardData();
 
       // 🎯 帶包者死亡掉包並廣播
       dropSpikeOnDeath(myPlayer.id, myPlayer.x, myPlayer.z);
 
-      // 🎯 死亡掉槍（排除小刀，依你專案實際存目前武器與子彈的變數名稱調整）
-      
-      
-        dropWeaponOnDeath(myPlayer);
-      
-    
-
+      // 🎯 死亡掉槍
+      dropWeaponOnDeath(myPlayer);
 
       checkWinCondition(); 
     }
@@ -4156,7 +4322,6 @@ function applyDamage(playerId, dmg, isHeadshot, weaponUsed, attackerId, attacker
   } else if (otherPlayers[playerId]) {
     if (otherPlayers[playerId].isDead) return;
     
-    // 💡 確保遠端其他玩家扣血時，確實扣掉傳進來的 dmg（也就是 100 滴）
     otherPlayers[playerId].hp -= dmg;
     
     if (otherPlayers[playerId].hp <= 0) {
@@ -4164,6 +4329,19 @@ function applyDamage(playerId, dmg, isHeadshot, weaponUsed, attackerId, attacker
       otherPlayers[playerId].isDead = true;
 
       const deadEntity = otherPlayers[playerId];
+
+      // 💡 1. 如果死者是 Bot，幫該 Bot 死亡數 D + 1
+      if (deadEntity.isBot) {
+        deadEntity.deaths = (deadEntity.deaths || 0) + 1;
+      }
+
+      // 💡 2. 如果擊殺者是 Bot（例如 Bot 互打或 Bot 殺玩家），幫該 Bot 擊殺數 K + 1
+      if (attackerId && attackerId !== playerId && otherPlayers[attackerId] && otherPlayers[attackerId].isBot) {
+        otherPlayers[attackerId].kills = (otherPlayers[attackerId].kills || 0) + 1;
+      }
+
+      if (typeof updateScoreboardData === 'function') updateScoreboardData();
+
       if (deadEntity.isBot && (!isMultiplayerGame || isHost)) {
         try {
           dropSpikeOnDeath(playerId, deadEntity.x, deadEntity.z);
@@ -4181,7 +4359,6 @@ function applyDamage(playerId, dmg, isHeadshot, weaponUsed, attackerId, attacker
         );
         deadEntity.mesh = null;
       }
-      console.log('剩餘 mesh 還在場景嗎？', deadMesh ? scene.children.includes(deadMesh) : '已清空');
       checkWinCondition();
     }
   }
@@ -4249,7 +4426,7 @@ function handleRoundEnd(winnerTeam) {
   updateScoreUI();
 
   let matchWinnerName = winnerTeam === 'attacker' ? '進攻方' : '防守方';
-  console.log(`🎉 回合結束！${matchWinnerName} 獲勝。進入 6 秒自由交火緩衝期...`);
+  //console.log(`🎉 回合結束！${matchWinnerName} 獲勝。進入 6 秒自由交火緩衝期...`);
 
   // 💡 直接抓取 id="timer" 的元素，讓頂部時間列開始 6 秒紅色倒數
   const timerElem = document.getElementById('timer');
@@ -4311,9 +4488,9 @@ function executeAutoResetAfterBuffer(winnerTeam) {
           p.team = p.team === 'attacker' ? 'defender' : 'attacker'; 
         });
         
-        console.log(`⚠️ 攻守交換！${otMsg}`);
+        //console.log(`⚠️ 攻守交換！${otMsg}`);
     } else {
-        console.log(`回合結束！${matchWinnerName} 勝出！${otMsg}`);
+        //console.log(`回合結束！${matchWinnerName} 勝出！${otMsg}`);
     }
     
     // 廣播給客戶端進行回合重置
@@ -5109,7 +5286,7 @@ function updateBotLogic(dt, now, specificBotId = 'bot_1') {
               bot.path = [];
               pickRandomStrategy(bot);
               bot.currentStrategy = bot.strategy;
-              console.log(`🤖 [Bot] 成功走到包旁邊並撿起 SPIKE！隨機抽到戰術 [${bot.strategy}] 並出發！`);
+              //console.log(`🤖 [Bot] 成功走到包旁邊並撿起 SPIKE！隨機抽到戰術 [${bot.strategy}] 並出發！`);
           } else {
               if (bot.currentStrategy !== 'get_spike' || !bot.path || bot.path.length === 0) {
                   bot.currentStrategy = 'get_spike';
@@ -5135,7 +5312,7 @@ function updateBotLogic(dt, now, specificBotId = 'bot_1') {
               if (!movedByWaypoint) {
                   moveBotTowards(bot, spike.x, spike.z, dt, 1.5);
               }
-              console.log('[get_spike]', bot.id, 'path:', bot.path, 'spike:', spike.x, spike.z);
+              //console.log('[get_spike]', bot.id, 'path:', bot.path, 'spike:', spike.x, spike.z);
           }
       }
       // 3. 沒看到敵人，且包不在地上等撿 -> 走包點 / 安包
@@ -5157,7 +5334,7 @@ function updateBotLogic(dt, now, specificBotId = 'bot_1') {
               if (!bot.isPlanting) {
                   bot.isPlanting = true;
                   bot.plantTimer = 0;
-                  console.log("💣 [安包準備] 進入包點內，開始進行 4 秒安包倒數...");
+                  //console.log("💣 [安包準備] 進入包點內，開始進行 4 秒安包倒數...");
               }
 
               bot.plantTimer += dt;
@@ -5166,11 +5343,11 @@ function updateBotLogic(dt, now, specificBotId = 'bot_1') {
                   bot.isPlanting = false;
                   bot.plantTimer = 0;
                   bot.currentStrategy = 'defend_spike';
-                  console.log("✅ [安包完成] 成功在站立位置安裝 Spike！轉為守包狀態！");
+                  //console.log("✅ [安包完成] 成功在站立位置安裝 Spike！轉為守包狀態！");
               }
           } else {
               if (bot.isPlanting) {
-                  console.log("⚠️ [安包中斷] 離開了包點範圍，安包進度歸零！");
+                  //console.log("⚠️ [安包中斷] 離開了包點範圍，安包進度歸零！");
               }
               bot.isPlanting = false;
               bot.plantTimer = 0;
@@ -5206,7 +5383,7 @@ function updateBotLogic(dt, now, specificBotId = 'bot_1') {
           bot.path = [];
           bot.isRetaking = false;
           bot.wasSpikePlanted = true;
-          console.log("🚨 [突發狀況] 發現敵方已下包！立刻強制中斷當前行動準備回防！");
+          //console.log("🚨 [突發狀況] 發現敵方已下包！立刻強制中斷當前行動準備回防！");
       }
 
       // 距離 2 公尺內：開始拆包互動
@@ -5241,7 +5418,7 @@ function updateBotLogic(dt, now, specificBotId = 'bot_1') {
                 bot.defuseProgress = 3.5;
                 bot.isHalfWay = true;
             }
-            console.log(`🔫 [開槍中斷] 為了迎敵而放開拆包！進度重置/保留至: ${bot.defuseProgress}秒`);
+            //console.log(`🔫 [開槍中斷] 為了迎敵而放開拆包！進度重置/保留至: ${bot.defuseProgress}秒`);
         }
 
         bot.defuseProgress += dt;
@@ -5277,7 +5454,7 @@ function updateBotLogic(dt, now, specificBotId = 'bot_1') {
       if (canSeeSpike || sDist <= 8.0) {
           bot.path = [];
           moveBotTowards(bot, spike.x, spike.z, dt, 1.5);
-          console.log(`[回防移動]看到包了 `);
+          //console.log(`[回防移動]看到包了 `);
           return;
       }
 
@@ -5286,7 +5463,7 @@ function updateBotLogic(dt, now, specificBotId = 'bot_1') {
       if (!bot.isRetaking) {
           bot.path = (distToA < distToB) ? findPathToA(bot) : findPathToB(bot);
           bot.isRetaking = true;
-          console.log(`💣 [已下包回防] 鎖定完整路線，出發！目標: ${distToA < distToB ? '回防 A 點' : '回防 B 點'}`);
+          //console.log(`💣 [已下包回防] 鎖定完整路線，出發！目標: ${distToA < distToB ? '回防 A 點' : '回防 B 點'}`);
       }
 
       if (bot.path && bot.path.length > 0) {
@@ -5294,7 +5471,7 @@ function updateBotLogic(dt, now, specificBotId = 'bot_1') {
           let wp = navNodes.find(n => n.id === nextNodeId);
           if (wp && typeof wp.x !== 'undefined' && typeof wp.z !== 'undefined') {
               if (moveBotTowards(bot, wp.x, wp.z, dt, 1.0)) {
-                  console.log(`✅ [回防移動] 成功到達節點 ID: ${nextNodeId}，切換下一個`);
+                  //console.log(`✅ [回防移動] 成功到達節點 ID: ${nextNodeId}，切換下一個`);
                   bot.path.shift();
               }
           } else {
@@ -5309,14 +5486,14 @@ function updateBotLogic(dt, now, specificBotId = 'bot_1') {
           if (sDist <= 6.0 || startNode === targetNode) {
               bot.path = [];
               moveBotTowards(bot, spike.x, spike.z, dt, 0.5);
-              console.log(`📍 [已抵達包點核心節點 ${targetNode}] 放棄網格尋路，直接朝 Spike 前進！`);
+              //console.log(`📍 [已抵達包點核心節點 ${targetNode}] 放棄網格尋路，直接朝 Spike 前進！`);
           } else {
               path = findPath(startNode, targetNode);
           }
 
           if (path && path.length > 0) {
               bot.path = path;
-              console.log(`🎯 [終點接續] 成功重新取得通往包點節點 [${targetNode}] 的路徑`);
+              //console.log(`🎯 [終點接續] 成功重新取得通往包點節點 [${targetNode}] 的路徑`);
           } else {
               let fallbackTarget = (targetNode === 5) ? 18 : 26;
               console.warn(`⚠️ 無法直達包點節點 ${targetNode}，改為備用導航至包點外圍據點 [${fallbackTarget}]`);
@@ -5330,7 +5507,7 @@ function updateBotLogic(dt, now, specificBotId = 'bot_1') {
       if (heardNoise && targetEnemy && bot.tacticalRole === 'default' && !bot.isRetaking) {
           bot.tacticalRole = 'retake';
           bot.path = (Math.random() < 0.5) ? findPathToA(bot) : findPathToB(bot);
-          console.log("👂 [聽見聲音] 防守方觸發聽聲辯位回防");
+          //console.log("👂 [聽見聲音] 防守方觸發聽聲辯位回防");
           return;
       }
   }
@@ -5349,7 +5526,7 @@ function updateBotLogic(dt, now, specificBotId = 'bot_1') {
    if (canSeePlayer && targetEnemy && now - bot.lastShot > 1200) {
   const shootPos = { x: bot.x, y: 0, z: bot.z };
   const shootDir = new THREE.Vector3(-Math.sin(aimYaw), 0, -Math.cos(aimYaw));
-    console.log('[Bot 開火]', bot.id, '目標:', targetEnemy.id, '距離:', Math.round(dist));
+    //console.log('[Bot 開火]', bot.id, '目標:', targetEnemy.id, '距離:', Math.round(dist));
 
 
   playSound('bot_shoot', 0.5, shootPos);
@@ -5418,13 +5595,13 @@ function updateBotLogic(dt, now, specificBotId = 'bot_1') {
                   if ((bot.currentStrategy === 'mid_push' || bot.currentStrategy === 'controlling_long_A' || bot.currentStrategy === 'controlling_long_B') && !bot.isHoldingSlowPlay) {
                       bot.isHoldingSlowPlay = true;
                       bot.slowPlayHoldTimer = 20.0;
-                      console.log(`⏱️ [戰術控場] 開始執行 20 秒蹲點架槍...`);
+                      //console.log(`⏱️ [戰術控場] 開始執行 20 秒蹲點架槍...`);
                   } 
                   else if (bot.isHoldingSlowPlay) {
                       bot.slowPlayHoldTimer -= dt;
                       if (bot.slowPlayHoldTimer <= 0) {
                           bot.isHoldingSlowPlay = false;
-                          console.log("🚀 [戰術控場] 20秒時間到！發起總攻！");
+                          //console.log("🚀 [戰術控場] 20秒時間到！發起總攻！");
                           let site = Math.random() < 0.5 ? 'A' : 'B';
                           bot.currentStrategy = (site === 'A') ? 'site_A' : 'site_B';
                           if (Math.random() < 0.5) {
@@ -5448,7 +5625,7 @@ function updateBotLogic(dt, now, specificBotId = 'bot_1') {
                       if (initialPath && initialPath.length > 1) {
                           bot.path = initialPath;
                           bot.hasChosenDefenderPath = true;
-                          console.log(`🛡️ [防守開局部署] 已選定防守路線，共 ${bot.path.length} 個節點，出發就定位！`);
+                          //console.log(`🛡️ [防守開局部署] 已選定防守路線，共 ${bot.path.length} 個節點，出發就定位！`);
                       } else {
                           let fallbackTarget = (Math.random() < 0.5) ? 5 : 6;
                           let fallbackPath = findPath(getNearestNode(bot.x, bot.z), fallbackTarget);
@@ -5474,11 +5651,11 @@ function updateBotLogic(dt, now, specificBotId = 'bot_1') {
         
         if (wp && typeof wp.x !== 'undefined' && typeof wp.z !== 'undefined') {
             if (moveBotTowards(bot, wp.x, wp.z, dt, 1.0)) {
-              console.log(`✅ [移動到達] 成功到達節點 ID: ${nextNodeId}，切換下一個點`);
+              //console.log(`✅ [移動到達] 成功到達節點 ID: ${nextNodeId}，切換下一個點`);
                 bot.path.shift(); 
             }
         } else {
-          console.warn(`⚠️ 警告：路徑中包含無效節點 ID [${nextNodeId}]，重置路徑`);
+          //console.warn(`⚠️ 警告：路徑中包含無效節點 ID [${nextNodeId}]，重置路徑`);
             bot.path = [];
         }
       }
