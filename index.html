@@ -365,6 +365,7 @@
     <div>
       <strong style="color: #fff;">🔧 優化功能</strong>
       <p style="margin: 3px 0 0 0;">1. 修復攻守換邊時上方左右比分未隨之交換的問題。</p>
+      <p style="margin: 3px 0 0 0;">2. 修復多人模式上方存活條未即時同步其他玩家的問題。</p>
     </div>
       </div>
 
@@ -395,6 +396,7 @@
     <div>
       <strong style="color: #fff;">🔧 優化功能</strong>
       <p style="margin: 3px 0 0 0;">1. 修復換邊後上方比數沒有交換的問題。</p>
+      <p style="margin: 3px 0 0 0;">2. 修復多人模式上方存活條未即時同步其他玩家的問題。</p>
     </div>
   </div>
 </div>
@@ -4491,7 +4493,8 @@ function handleInGameData(data) {
     otherPlayers[targetId].mesh.scale.y += (targetScale - otherPlayers[targetId].mesh.scale.y) * 0.3;
 
   }
-  
+  // 💡 每次收到真人玩家同步資料就刷新上方 5v5 存活條
+  if (typeof refreshAliveStatusBar === 'function') refreshAliveStatusBar();
 }
 
 // 記錄受害者本回合受到的傷害事件（供助攻判定使用）
