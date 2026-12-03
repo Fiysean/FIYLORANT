@@ -1668,30 +1668,39 @@ function createRoom() {
 
 // 加入房間時
 function joinRoom() {
-  const roomId = document.getElementById('room-code-input').value.trim().toUpperCase(); 
+  const roomInput = document.getElementById('room-code-input');
+  const roomId = roomInput ? roomInput.value.trim().toUpperCase() : '';
   if (roomId.length !== 5) return;
-  
-  document.getElementById('menu-status').innerText = '正在連線...'; 
-  isHost = false; 
-  isMultiplayerGame = true; 
-  gameMode = 'standard'; 
+
+  const menuStatusEl = document.getElementById('menu-status');
+  if (menuStatusEl) {
+    menuStatusEl.innerText = '正在連線...';
+  }
+
+  isHost = false;
+  isMultiplayerGame = true;
+  gameMode = 'standard';
   peer = new Peer();
-  
-  peer.on('open', () => { 
-    conn = peer.connect(roomId); 
-    conn.on('open', () => { 
-      document.getElementById('main-menu').style.display = 'none'; 
-      document.getElementById('lobby-menu').style.display = 'flex'; 
-      document.getElementById('lobby-code-display').innerText = `ROOM: ${roomId}`; 
-      
-      // 🎯 確保這裡確實抓取了輸入框的暱稱，而不是寫死的字串！
-      let playerName = document.getElementById('player-name-input').value.trim() || 'Agent_1';
+
+  peer.on('open', () => {
+    conn = peer.connect(roomId);
+    conn.on('open', () => {
+      const mainMenuEl = document.getElementById('main-menu');
+      const lobbyMenuEl = document.getElementById('lobby-menu');
+      const lobbyCodeEl = document.getElementById('lobby-code-display');
+      const nameInputEl = document.getElementById('player-name-input');
+
+      if (mainMenuEl) mainMenuEl.style.display = 'none';
+      if (lobbyMenuEl) lobbyMenuEl.style.display = 'flex';
+      if (lobbyCodeEl) lobbyCodeEl.innerText = `ROOM: ${roomId}`;
+
+      let playerName = (nameInputEl ? nameInputEl.value.trim() : '') || 'Agent_1';
       myPlayer.name = playerName;
       myPlayer.team = 'defender'; // 預設加入防守方
 
-      conn.send({ type: 'lobby_join', name: playerName, team: 'defender' }); 
-      setupLobbyConnection(); 
-    }); 
+      conn.send({ type: 'lobby_join', name: playerName, team: 'defender' });
+      setupLobbyConnection();
+    });
   });
 }
 
