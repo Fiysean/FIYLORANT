@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>FIYLORANT v26.11.9</title>
+  <title>FIYLORANT v26.12.0</title>
   <style>
 
     /* 仿特戰英豪對戰報告面板（移到畫面中間偏右） */
@@ -309,7 +309,7 @@
 <div id="main-menu" class="overlay">
   <div class="panel">
     <h1>FIYLORANT</h1>
-    <p>v26.11.9</p>
+    <p>v26.12.0</p>
     
     <div class="form-group">
       <label>玩家暱稱</label>
@@ -351,7 +351,7 @@
         <button id="patch-log-toggle-btn" type="button" onclick="togglePatchLogView()" style="background: rgba(0,255,204,0.12); border: 1px solid rgba(0,255,204,0.4); color: #00ffcc; font-weight: bold; font-size: 13px; padding: 4px 10px; border-radius: 4px; cursor: pointer;">
           版本日誌
         </button>
-        <span id="patch-current-version" style="font-size: 11px; background: rgba(0,255,204,0.15); color: #00ffcc; padding: 2px 6px; border-radius: 4px;">v26.11.9</span>
+        <span id="patch-current-version" style="font-size: 11px; background: rgba(0,255,204,0.15); color: #00ffcc; padding: 2px 6px; border-radius: 4px;">v26.12.0</span>
       </div>
 
       <!-- 視圖 1：預設直接顯示當前最新版本 -->
@@ -737,10 +737,15 @@
   <div id="crosshair"></div>
   <div id="phase-announcement">BUY PHASE</div>
   <div class="hud-top">
-    <span id="score-attacker" style="color: #ff4655;">0</span>
-    <span id="timer" style="color: #fff;">0:15</span>
-    <span id="score-defender" style="color: #00ffcc;">0</span>
-  </div>
+  <span id="score-attacker" style="color: #ff4655;">0</span>
+  <span id="timer" style="color: #fff;">0:15</span>
+  <span id="score-defender" style="color: #00ffcc;">0</span>
+</div>
+<div id="alive-status-bar" style="display: flex; justify-content: center; align-items: center; gap: 24px; margin-top: 6px; user-select: none;">
+  <div id="alive-bar-attacker" style="display: flex; gap: 6px; align-items: center;"></div>
+  <span style="color: rgba(255,255,255,0.25); font-size: 12px;">VS</span>
+  <div id="alive-bar-defender" style="display: flex; gap: 6px; align-items: center;"></div>
+</div>
   
   <div id="site-indicator">區域提示</div>
   <div id="action-bar"><div id="action-text">正在進行...</div><div id="action-progress"></div></div>
@@ -899,6 +904,54 @@ window.addEventListener('keyup', (e) => {
 
 
 
+// 判斷玩家是否存活（相容常見欄位，若無明確死亡欄位則預設為存活）
+function isPlayerAlive(p) {
+  if (!p) return false;
+  if (typeof p.isAlive === 'boolean') return p.isAlive;
+  if (typeof p.alive === 'boolean') return p.alive;
+  if (typeof p.dead === 'boolean') return !p.dead;
+  if (typeof p.hp === 'number') return p.hp > 0;
+  if (typeof p.health === 'number') return p.health > 0;
+  return true;
+}
+
+// 生成單一「小人」SVG 圖示（陣亡轉灰色，存活依陣營上色）
+function createAgentIconSVG(team, alive) {
+  const color = !alive
+    ? '#64748b'
+    : (team === 'attacker' ? '#ff4655' : '#3b82f6');
+  const opacity = alive ? '1' : '0.45';
+
+  return `
+    <svg width="18" height="22" viewBox="0 0 18 22" style="opacity: ${opacity}; transition: all 0.2s ease; display: block;">
+      <circle cx="9" cy="5.5" r="3.5" fill="${color}" />
+      <path d="M2.5 19.5C2.5 15.2 5.3 12.2 9 12.2C12.7 12.2 15.5 15.2 15.5 19.5Z" fill="${color}" />
+    </svg>
+  `;
+}
+
+// 渲染上方 5v5 小人存活條（依陣營陣列順序排列）
+function renderAliveStatusBar(allPlayers) {
+  const atkBar = document.getElementById('alive-bar-attacker');
+  const defBar = document.getElementById('alive-bar-defender');
+  if (!atkBar || !defBar) return;
+
+  const attackers = allPlayers.filter(p => p.team === 'attacker').slice(0, 5);
+  const defenders = allPlayers.filter(p => p.team !== 'attacker').slice(0, 5);
+
+  atkBar.innerHTML = attackers.map(p => `
+    <span title="${p.name}${p.alive ? ' (存活)' : ' (已陣亡)'}" style="display: inline-flex; transform: ${p.alive ? 'scale(1)' : 'scale(0.88)'}; transition: transform 0.2s ease;">
+      ${createAgentIconSVG('attacker', p.alive)}
+    </span>
+  `).join('');
+
+  defBar.innerHTML = defenders.map(p => `
+    <span title="${p.name}${p.alive ? ' (存活)' : ' (已陣亡)'}" style="display: inline-flex; transform: ${p.alive ? 'scale(1)' : 'scale(0.88)'}; transition: transform 0.2s ease;">
+      ${createAgentIconSVG('defender', p.alive)}
+    </span>
+  `).join('');
+}
+
 function updateScoreboardData() {
   const atkBody = document.getElementById('scoreboard-attackers');
   const defBody = document.getElementById('scoreboard-defenders');
@@ -907,50 +960,64 @@ function updateScoreboardData() {
   atkBody.innerHTML = '';
   defBody.innerHTML = '';
 
-  // 收集所有玩家資料（包含自己與其他線上玩家 / Bot）
   let allPlayers = [];
-  
+
   if (myPlayer) {
     allPlayers.push({
-      name: (myPlayer.name || 'Agent_1')+ '(我)', // 💡 直接抓你輸入框輸入的真實名字！
-      team: myPlayer.team,
+      id: myPlayer.id,
+      name: (myPlayer.name || 'Agent_1') + '(我)',
+      team: myPlayer.team || 'defender',
       kills: myPlayer.kills || 0,
       deaths: myPlayer.deaths || 0,
-      assists: myPlayer.assists || 0
+      assists: myPlayer.assists || 0,
+      alive: isPlayerAlive(myPlayer)
     });
   }
 
   if (typeof otherPlayers !== 'undefined') {
     Object.values(otherPlayers).forEach(p => {
       allPlayers.push({
-        name: p.name || 'Agent_1', // 💡 確實抓取對方的即時名稱
+        id: p.id,
+        name: p.name || 'Agent_1',
         team: p.team || 'defender',
         kills: p.kills || 0,
         deaths: p.deaths || 0,
-        assists: p.assists || 0
+        assists: p.assists || 0,
+        alive: isPlayerAlive(p)
       });
     });
   }
 
-  // 👇 加在這裡：按 Tab 打開計分板時，先看 Console 裡 Bot 的 kills / deaths 有沒有變
   console.log('計分板資料:', Object.values(otherPlayers || {}).map(p => ({
     id: p.id,
     name: p.name,
     isBot: p.isBot,
     kills: p.kills,
     deaths: p.deaths,
-    assists: p.assists
+    assists: p.assists,
+    alive: isPlayerAlive(p)
   })));
 
-  // 💡 【補上這一段】把收集到的玩家資料動態生成 HTML 填入計分板表格中！
+  // 同步更新上方 5v5 小人存活條
+  renderAliveStatusBar(allPlayers);
+
+  // 更新 TAB 計分板（陣亡整列轉灰色）
   allPlayers.forEach(p => {
-    let tr = document.createElement('tr');
+    const tr = document.createElement('tr');
     tr.style.borderBottom = '1px solid rgba(255,255,255,0.05)';
+    tr.style.opacity = p.alive ? '1' : '0.55';
+
+    const nameColor = p.alive ? '#fff' : '#8b95a5';
+    const killColor = p.alive ? '#00ffcc' : '#64748b';
+    const deathColor = p.alive ? '#ff4655' : '#94a3b8';
+    const assistColor = p.alive ? '#fff' : '#8b95a5';
+    const deadBadge = p.alive ? '' : ' <span style="color: #94a3b8; font-size: 11px;">[陣亡]</span>';
+
     tr.innerHTML = `
-      <td style="padding: 6px 4px; color: #fff;">${p.name}</td>
-      <td style="padding: 6px 4px; text-align: center; color: #00ffcc;">${p.kills}</td>
-      <td style="padding: 6px 4px; text-align: center; color: #ff4655;">${p.deaths}</td>
-      <td style="padding: 6px 4px; text-align: center; color: #fff;">${p.assists}</td>
+      <td style="padding: 6px 4px; color: ${nameColor};">${p.name}${deadBadge}</td>
+      <td style="padding: 6px 4px; text-align: center; color: ${killColor};">${p.kills}</td>
+      <td style="padding: 6px 4px; text-align: center; color: ${deathColor};">${p.deaths}</td>
+      <td style="padding: 6px 4px; text-align: center; color: ${assistColor};">${p.assists}</td>
     `;
 
     if (p.team === 'attacker') {
