@@ -1023,8 +1023,11 @@ function startPauseVoting(initiatorId) {
 
   if (myPlayer.id !== initiatorId) pauseState.playersReady[myPlayer.id] = false;
   if (otherPlayers) {
-    Object.keys(otherPlayers).forEach(id => {
-      if (id !== initiatorId) pauseState.playersReady[id] = false;
+    Object.entries(otherPlayers).forEach(([id, p]) => {
+      if (id !== initiatorId) {
+        // 💡 電腦自動同意暫停，真人維持等待投票
+        pauseState.playersReady[id] = !!(p && p.isBot);
+      }
     });
   }
 
@@ -1162,7 +1165,7 @@ function executeOfficialPause() {
   isPauseVotingActive = false;
   isGamePaused = true;
 
-  // 1. 先把當前狀態（全體皆為 true 的狀態）發送給客戶端，讓大家知道「投票通過了！」
+  // 1. 先把當前狀態（投票通過的狀態）發送給客戶端
   if (isMultiplayerGame && isHost && conn && conn.open) {
     conn.send({ type: 'official_pause_activated', state: pauseState });
   }
@@ -1170,11 +1173,12 @@ function executeOfficialPause() {
   // 2. 顯示正式暫停介面
   showOfficialPauseUI();
 
-  // 3. 最後才把大家的準備狀態重置為 false（準備進入第二階段的「準備繼續」點擊）
+  // 3. 進入第二階段「準備繼續」：真人重設為 false，電腦自動維持 true（已準備）
   Object.keys(pauseState.playersReady).forEach(id => {
-    pauseState.playersReady[id] = false;
+    const isBotEntity = !!(otherPlayers && otherPlayers[id] && otherPlayers[id].isBot);
+    pauseState.playersReady[id] = isBotEntity;
   });
-  updatePauseUI(); // 重新整理本地 UI 顯示為考慮中
+  updatePauseUI();
 }
 
 function showOfficialPauseUI() {
