@@ -4619,9 +4619,9 @@ function getPlayerMetaForFeed(id, fallbackName = 'Agent', fallbackTeam = null) {
 
 function applyDamage(playerId, dmg, isHeadshot, weaponUsed, attackerId, attackerName) {
   if (!playerId) return;
-  if (otherPlayers[playerId] && (otherPlayers[playerId].isDead || otherPlayers[playerId].hp <= 0)) {
+  /*if (otherPlayers[playerId] && (otherPlayers[playerId].isDead || otherPlayers[playerId].hp <= 0)) {
     return;
-  }
+  }*/
   
   // 🛡️ [同隊防呆] 如果有提供 attackerId，找出攻擊者與受害者的隊伍；若同隊且非同一個人自我判定，直接擋掉
   const victimTeam = (playerId === myPlayer.id)
@@ -4898,7 +4898,7 @@ function executeAutoResetAfterBuffer(winnerTeam) {
     let total = scoreAttacker + scoreDefender;
     let isOT = (scoreAttacker >= 12 && scoreDefender >= 12);
 
-    if ((!isOT && total === 12 && !hasSwappedSide) || (isOT)) {
+    if ((!isOT && total === 2 && !hasSwappedSide) || (isOT)) {
         hasSwappedSide = true;
         myPlayer.team = myPlayer.team === 'attacker' ? 'defender' : 'attacker';
         
