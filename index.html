@@ -4450,60 +4450,90 @@ function createHitEffect(x, y, z, isHeadshot = false, colorOverride = null) {
 
 function handleInGameData(data) {
   const targetId = data.id || conn.peer;
-  if (!otherPlayers[targetId]) { 
-    const mesh = createCharacterMesh(data.team, targetId); 
-    scene.add(mesh); 
-    otherPlayers[targetId] = { 
-      mesh: mesh, 
-      hp: data.hp, 
-      team: data.team, 
-      isDead: data.isDead, 
-      x: data.x, // 💡 初始化座標
-      z: data.z, // 💡 初始化座標
-      yaw: 0, 
-      name: data.name || 'Agent_1', // 🎯 關鍵：初始化時把對方的暱稱存起來！
-      // 💡 【新增】初始化時建立 KDA 屬性
+  const incomingDead = data.isDead === true || (typeof data.hp === 'number' && data.hp <= 0);
+  const isRespawn = data.isDead === false && typeof data.hp === 'number' && data.hp > 0;
+
+  if (!otherPlayers[targetId]) {
+    const mesh = incomingDead ? null : createCharacterMesh(data.team, targetId);
+    if (mesh) {
+      scene.add(mesh);
+      if (typeof playerMeshes !== 'undefined') playerMeshes.push(mesh);
+    }
+
+    otherPlayers[targetId] = {
+      mesh: mesh,
+      hp: incomingDead ? 0 : (data.hp !== undefined ? data.hp : 100),
+      team: data.team,
+      isDead: incomingDead,
+      x: data.x,
+      z: data.z,
+      yaw: 0,
+      name: data.name || 'Agent_1',
       kills: data.kills || 0,
       deaths: data.deaths || 0,
       assists: data.assists || 0
-    }; 
-  }
-  
-  otherPlayers[targetId].hp = data.hp; 
-  otherPlayers[targetId].isDead = data.isDead;
-  
-  // 💡 【新增】隨時同步對方的最新 KDA 數據
-  otherPlayers[targetId].kills = data.kills || 0;
-  otherPlayers[targetId].deaths = data.deaths || 0;
-  otherPlayers[targetId].assists = data.assists || 0;
+    };
+  } else {
+    const p = otherPlayers[targetId];
 
-  // 🎯 【絕對關鍵】把收到的即時座標存進物件屬性，碰撞判定才抓得到！
-  otherPlayers[targetId].x = data.x;
-  otherPlayers[targetId].z = data.z;
-  
-  // 🎯 確保隨時同步對方的最新暱稱
-  if (data.name) {
-    otherPlayers[targetId].name = data.name;
+    // 🛡️ 若本機已判定死亡，且這包不是明確復活/新回合，鎖死死亡狀態不被舊封包蓋回
+    if (p.isDead && !isRespawn) {
+      p.hp = 0;
+      p.isDead = true;
+      if (p.mesh) {
+        p.mesh.visible = false;
+        scene.remove(p.mesh);
+        if (typeof playerMeshes !== 'undefined') {
+          playerMeshes = playerMeshes.filter(m => m !== p.mesh && m.userData?.playerId !== targetId);
+        }
+        p.mesh = null;
+      }
+      if (typeof refreshAliveStatusBar === 'function') refreshAliveStatusBar();
+      return;
+    }
+
+    p.hp = incomingDead ? 0 : (data.hp !== undefined ? data.hp : p.hp);
+    p.isDead = incomingDead;
+
+    if (typeof data.kills === 'number') p.kills = Math.max(p.kills || 0, data.kills);
+    if (typeof data.deaths === 'number') p.deaths = Math.max(p.deaths || 0, data.deaths);
+    if (typeof data.assists === 'number') p.assists = Math.max(p.assists || 0, data.assists);
+
+    p.x = data.x;
+    p.z = data.z;
+    if (data.name) p.name = data.name;
   }
-  
-  if (data.isDead && otherPlayers[targetId].mesh) { 
-      scene.remove(otherPlayers[targetId].mesh); playerMeshes = playerMeshes.filter(m=>m!==otherPlayers[targetId].mesh); otherPlayers[targetId].mesh = null; 
-  } else if (!data.isDead && !otherPlayers[targetId].mesh) {
-      otherPlayers[targetId].mesh = createCharacterMesh(data.team, targetId); scene.add(otherPlayers[targetId].mesh);
-  }
-  
-  if (!data.isDead && otherPlayers[targetId].mesh) {
+
+  const target = otherPlayers[targetId];
+
+  if (target.isDead) {
+    if (target.mesh) {
+      target.mesh.visible = false;
+      scene.remove(target.mesh);
+      if (typeof playerMeshes !== 'undefined') {
+        playerMeshes = playerMeshes.filter(m => m !== target.mesh && m.userData?.playerId !== targetId);
+      }
+      target.mesh = null;
+    }
+  } else {
+    if (!target.mesh) {
+      target.mesh = createCharacterMesh(target.team, targetId);
+      scene.add(target.mesh);
+      if (typeof playerMeshes !== 'undefined') playerMeshes.push(target.mesh);
+    }
+
+    target.mesh.visible = true;
     let targetMeshY = (data.y !== undefined) ? Math.max(0, data.y - 1.6) : 0;
-    otherPlayers[targetId].mesh.position.x = data.x;
-    otherPlayers[targetId].mesh.position.y += (targetMeshY - otherPlayers[targetId].mesh.position.y) * 0.35;
-    otherPlayers[targetId].mesh.position.z = data.z;
+    target.mesh.position.x = data.x;
+    target.mesh.position.y += (targetMeshY - target.mesh.position.y) * 0.35;
+    target.mesh.position.z = data.z;
 
-    otherPlayers[targetId].mesh.rotation.y = data.yaw; otherPlayers[targetId].yaw = data.yaw; 
+    target.mesh.rotation.y = data.yaw || 0;
+    target.yaw = data.yaw || 0;
     let targetScale = data.isCrouch ? 0.6 : 1.0;
-    otherPlayers[targetId].mesh.scale.y += (targetScale - otherPlayers[targetId].mesh.scale.y) * 0.3;
-
+    target.mesh.scale.y += (targetScale - target.mesh.scale.y) * 0.3;
   }
-  // 💡 每次收到真人玩家同步資料就刷新上方 5v5 存活條
+
   if (typeof refreshAliveStatusBar === 'function') refreshAliveStatusBar();
 }
 
@@ -4686,7 +4716,7 @@ function applyDamage(playerId, dmg, isHeadshot, weaponUsed, attackerId, attacker
       const deadEntity = otherPlayers[playerId];
       otherPlayers[playerId].hp = 0;
       otherPlayers[playerId].isDead = true;
-      console.log('[死亡移除檢查]', playerId, 'hasMesh:', !!deadEntity.mesh, 'inScene:', deadEntity.mesh ? scene.children.includes(deadEntity.mesh) : false);
+     //console.log('[死亡移除檢查]', playerId, 'hasMesh:', !!deadEntity.mesh, 'inScene:', deadEntity.mesh ? scene.children.includes(deadEntity.mesh) : false);
 
       
 
