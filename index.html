@@ -4666,6 +4666,7 @@ function applyDamage(playerId, dmg, isHeadshot, weaponUsed, attackerId, attacker
 
   } else if (otherPlayers[playerId]) {
     if (otherPlayers[playerId].isDead) return;
+    const deadEntity = otherPlayers[playerId];
 
     otherPlayers[playerId].hp -= dmg;
     const effectiveAttackerId = attackerId || myPlayer.id;
@@ -4676,7 +4677,7 @@ function applyDamage(playerId, dmg, isHeadshot, weaponUsed, attackerId, attacker
       otherPlayers[playerId].isDead = true;
       console.log('[死亡移除檢查]', playerId, 'hasMesh:', !!deadEntity.mesh, 'inScene:', deadEntity.mesh ? scene.children.includes(deadEntity.mesh) : false);
 
-      const deadEntity = otherPlayers[playerId];
+      
 
       // 1. 如果死者是 Bot，幫該 Bot 死亡數 D + 1
       if (deadEntity.isBot) {
