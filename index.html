@@ -2911,26 +2911,35 @@ else if (data.type === 'get_kicked') {
           assists: typeof data.assists === 'number' ? data.assists : 0
         };
       } else {
+        const incomingDead = !!data.isDead || (typeof data.hp === 'number' && data.hp <= 0);
+        const isRespawnOrNewRound = !incomingDead && typeof data.hp === 'number' && data.hp > 0 && bot.hp <= 0;
+
+        // 🛡️ 若本機已判定死亡，且這包不是重生/新回合，就不要被舊的存活封包蓋回去
+        if (bot.isDead && !isRespawnOrNewRound && !incomingDead) {
+          return;
+        }
+
         bot.x = data.x;
         bot.z = data.z;
         bot.yaw = data.yaw;
-        bot.hp = data.hp;
-        bot.isDead = !!data.isDead;
+        bot.hp = incomingDead ? 0 : (data.hp !== undefined ? data.hp : bot.hp);
+        bot.isDead = incomingDead || (bot.isDead && !isRespawnOrNewRound);
         bot.isBot = true;
         if (data.name) bot.name = data.name;
 
         // 💡 若封包有帶 KDA 就同步，沒帶就保留本地已累加的值
-        if (typeof data.kills === 'number') bot.kills = data.kills;
+        if (typeof data.kills === 'number') bot.kills = Math.max(bot.kills || 0, data.kills);
         else if (typeof bot.kills !== 'number') bot.kills = 0;
 
-        if (typeof data.deaths === 'number') bot.deaths = data.deaths;
+        if (typeof data.deaths === 'number') bot.deaths = Math.max(bot.deaths || 0, data.deaths);
         else if (typeof bot.deaths !== 'number') bot.deaths = 0;
 
-        if (typeof data.assists === 'number') bot.assists = data.assists;
+        if (typeof data.assists === 'number') bot.assists = Math.max(bot.assists || 0, data.assists);
         else if (typeof bot.assists !== 'number') bot.assists = 0;
 
         if (bot.isDead) {
           if (bot.mesh) {
+            bot.mesh.visible = false;
             scene.remove(bot.mesh);
             if (typeof playerMeshes !== 'undefined') {
               playerMeshes = playerMeshes.filter(
@@ -2945,6 +2954,7 @@ else if (data.type === 'get_kicked') {
             scene.add(bot.mesh);
             if (typeof playerMeshes !== 'undefined') playerMeshes.push(bot.mesh);
           }
+          bot.mesh.visible = true;
           bot.mesh.position.set(data.x, 0, data.z);
           bot.mesh.rotation.y = data.yaw;
         }
