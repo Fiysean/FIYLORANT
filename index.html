@@ -4674,6 +4674,7 @@ function applyDamage(playerId, dmg, isHeadshot, weaponUsed, attackerId, attacker
     if (otherPlayers[playerId].hp <= 0) {
       otherPlayers[playerId].hp = 0;
       otherPlayers[playerId].isDead = true;
+      console.log('[死亡移除檢查]', playerId, 'hasMesh:', !!deadEntity.mesh, 'inScene:', deadEntity.mesh ? scene.children.includes(deadEntity.mesh) : false);
 
       const deadEntity = otherPlayers[playerId];
 
