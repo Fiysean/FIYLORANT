@@ -4666,13 +4666,14 @@ function applyDamage(playerId, dmg, isHeadshot, weaponUsed, attackerId, attacker
 
   } else if (otherPlayers[playerId]) {
     if (otherPlayers[playerId].isDead) return;
-    const deadEntity = otherPlayers[playerId];
+    
 
     otherPlayers[playerId].hp -= dmg;
     const effectiveAttackerId = attackerId || myPlayer.id;
     trackRoundDamageForAssist(playerId, effectiveAttackerId, dmg);
 
     if (otherPlayers[playerId].hp <= 0) {
+      const deadEntity = otherPlayers[playerId];
       otherPlayers[playerId].hp = 0;
       otherPlayers[playerId].isDead = true;
       console.log('[死亡移除檢查]', playerId, 'hasMesh:', !!deadEntity.mesh, 'inScene:', deadEntity.mesh ? scene.children.includes(deadEntity.mesh) : false);
