@@ -4618,6 +4618,11 @@ function getPlayerMetaForFeed(id, fallbackName = 'Agent', fallbackTeam = null) {
 }
 
 function applyDamage(playerId, dmg, isHeadshot, weaponUsed, attackerId, attackerName) {
+  if (!playerId) return;
+  if (otherPlayers[playerId] && (otherPlayers[playerId].isDead || otherPlayers[playerId].hp <= 0)) {
+    return;
+  }
+  
   // 🛡️ [同隊防呆] 如果有提供 attackerId，找出攻擊者與受害者的隊伍；若同隊且非同一個人自我判定，直接擋掉
   const victimTeam = (playerId === myPlayer.id)
     ? myPlayer.team
@@ -4764,14 +4769,13 @@ function applyDamage(playerId, dmg, isHeadshot, weaponUsed, attackerId, attacker
 
       const deadMesh = deadEntity.mesh;
       if (deadMesh) {
+        deadMesh.visible = false;
         scene.remove(deadMesh);
         playerMeshes = playerMeshes.filter(
-          m => m !== deadMesh && m.userData?.playerId !== playerId
+          m => m !== deadMesh && m.userData?.id !== playerId && m.userData?.playerId !== playerId
         );
         deadEntity.mesh = null;
       }
-      console.log('[擊殺後殘留]', playerId, '剩餘同ID模型數:', playerMeshes.filter(m => m.userData?.id === playerId || m.userData?.playerId === playerId).length);
-      
       checkWinCondition();
     } else {
       if (typeof refreshAliveStatusBar === 'function') refreshAliveStatusBar();
