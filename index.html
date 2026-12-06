@@ -1131,7 +1131,7 @@ function updateScoreboardData() {
     });
   }
 
-  console.log('計分板資料:', Object.values(otherPlayers || {}).map(p => ({
+  /*console.log('計分板資料:', Object.values(otherPlayers || {}).map(p => ({
     id: p.id,
     name: p.name,
     isBot: p.isBot,
@@ -1139,7 +1139,7 @@ function updateScoreboardData() {
     deaths: p.deaths,
     assists: p.assists,
     alive: isPlayerAlive(p)
-  })));
+  })));*/
 
   // 同步更新上方 5v5 小人存活條
   renderAliveStatusBar(allPlayers);
@@ -4717,7 +4717,6 @@ function applyDamage(playerId, dmg, isHeadshot, weaponUsed, attackerId, attacker
       otherPlayers[playerId].hp = 0;
       otherPlayers[playerId].isDead = true;
      //console.log('[死亡移除檢查]', playerId, 'hasMesh:', !!deadEntity.mesh, 'inScene:', deadEntity.mesh ? scene.children.includes(deadEntity.mesh) : false);
-      console.log('[擊殺後殘留]', playerId, '剩餘同ID模型數:', playerMeshes.filter(m => m.userData?.id === playerId || m.userData?.playerId === playerId).length);
       
 
       // 1. 如果死者是 Bot，幫該 Bot 死亡數 D + 1
@@ -4771,6 +4770,8 @@ function applyDamage(playerId, dmg, isHeadshot, weaponUsed, attackerId, attacker
         );
         deadEntity.mesh = null;
       }
+      console.log('[擊殺後殘留]', playerId, '剩餘同ID模型數:', playerMeshes.filter(m => m.userData?.id === playerId || m.userData?.playerId === playerId).length);
+      
       checkWinCondition();
     } else {
       if (typeof refreshAliveStatusBar === 'function') refreshAliveStatusBar();
