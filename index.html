@@ -2918,6 +2918,7 @@ else if (data.type === 'get_kicked') {
         bot.isDead = !!data.isDead;
         bot.isBot = true;
         if (data.name) bot.name = data.name;
+        if (data.team) bot.team = data.team;
 
         // 💡 若封包有帶 KDA 就同步，沒帶就保留本地已累加的值
         if (typeof data.kills === 'number') bot.kills = data.kills;
@@ -5633,13 +5634,46 @@ function updateBotLogic(dt, now, specificBotId = 'bot_1') {
           bot.mesh.rotation.y = aimYaw;
           bot.yaw = aimYaw;
           if (now - bot.lastShot > 1200) {
-              playSound('bot_shoot', 0.5, { x: bot.x, y: 0, z: bot.z });
-              let shootDir = new THREE.Vector3(-Math.sin(aimYaw), 0, -Math.cos(aimYaw));
+              const shootPos = { x: bot.x, y: 0, z: bot.z };
+              const shootDir = new THREE.Vector3(-Math.sin(aimYaw), 0, -Math.cos(aimYaw));
+
+              playSound('bot_shoot', 0.5, shootPos);
               createTracerLine(bot.x, 1.5, bot.z, shootDir, false, dist);
+
+              if (isMultiplayerGame && conn && conn.open) {
+                  conn.send({
+                      type: 'play_sound',
+                      soundType: 'bot_shoot',
+                      vol: 0.5,
+                      pos: shootPos
+                  });
+                  conn.send({
+                      type: 'shoot_effect',
+                      weapon: 'vandal',
+                      x: bot.x,
+                      y: 1.5,
+                      z: bot.z,
+                      dir: { x: shootDir.x, y: shootDir.y, z: shootDir.z },
+                      dist: dist
+                  });
+              }
+
               if (Math.random() < 0.3) {
                   let isHead = Math.random() < 0.05;
                   let dmg = isHead ? 100 : 26;
                   applyDamage(targetEnemy.id, dmg, isHead, 'vandal', bot.id, bot.name || 'Bot');
+
+                  if (isMultiplayerGame && conn && conn.open && targetEnemy.id !== myPlayer.id) {
+                      conn.send({
+                          type: 'hit_player',
+                          targetId: targetEnemy.id,
+                          damage: dmg,
+                          isHeadshot: isHead,
+                          weapon: 'vandal',
+                          attackerId: bot.id,
+                          attackerName: bot.name || 'Bot'
+                      });
+                  }
               }
               bot.lastShot = now;
           }
