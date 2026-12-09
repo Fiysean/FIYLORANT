@@ -344,7 +344,7 @@
     <p id="menu-status" style="color: #00ffcc; font-size: 14px; margin-top: 8px; text-align: center;"></p>
     
         <!-- 📢 主頁右側公告面板 -->
-    <div id="home-patch-notes" style="position: fixed; right: 30px; top: 100px; width: 320px; max-height: 420px; background: rgba(15, 20, 29, 0.88); border: 1px solid rgba(0,255,204,0.3); border-radius: 6px; padding: 15px; color: #fff; z-index: 1500; backdrop-filter: blur(5px); font-family: sans-serif; text-align: left;">
+    <div id="home-patch-notes" style="position: fixed; right: 30px; top: 100px; width: 400px; max-height: 600px; background: rgba(15, 20, 29, 0.88); border: 1px solid rgba(0,255,204,0.3); border-radius: 6px; padding: 15px; color: #fff; z-index: 1500; backdrop-filter: blur(5px); font-family: sans-serif; text-align: left;">
       
       <!-- 標題與版本日誌按鈕 -->
       <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 8px; margin-bottom: 10px;">
@@ -366,7 +366,11 @@
       <strong style="color: #fff;">🔧 優化功能</strong>
       <p style="margin: 3px 0 0 0;">1. 修復攻守換邊時上方左右比分未隨之交換的問題。</p>
       <p style="margin: 3px 0 0 0;">2. 修復多人模式上方存活條未即時同步其他玩家的問題。</p>
+      <p style="margin: 3px 0 0 0;">3. 修復多人模式客戶端擊殺Bot後模型殘留的問題。</p>
+      <p style="margin: 3px 0 0 0;">4. 修復下包後暫停未生效的問題。</p>
+      <p style="margin: 3px 0 0 0;">5. 修復大廳先加電腦導致客戶端卡位的問題。</p>
     </div>
+
       </div>
 
       <!-- 視圖 2：點「版本日誌」後進入（由新到舊，最新版預設展開、舊版點版本號展開） -->
@@ -397,6 +401,9 @@
       <strong style="color: #fff;">🔧 優化功能</strong>
       <p style="margin: 3px 0 0 0;">1. 修復換邊後上方比數沒有交換的問題。</p>
       <p style="margin: 3px 0 0 0;">2. 修復多人模式上方存活條未即時同步其他玩家的問題。</p>
+      <p style="margin: 3px 0 0 0;">3. 修復多人模式客戶端擊殺Bot後模型殘留消失的問題。</p>
+      <p style="margin: 3px 0 0 0;">4. 修復下包後暫停未生效的問題。</p>
+      <p style="margin: 3px 0 0 0;">5. 修復大廳先加電腦導致客戶端卡位的問題。</p>
     </div>
   </div>
 </div>
@@ -1897,26 +1904,28 @@ function joinRoom() {
   gameMode = 'standard';
   peer = new Peer();
 
-  peer.on('open', () => {
-    conn = peer.connect(roomId);
-    conn.on('open', () => {
-      const mainMenuEl = document.getElementById('main-menu');
-      const lobbyMenuEl = document.getElementById('lobby-menu');
-      const lobbyCodeEl = document.getElementById('lobby-code-display');
-      const nameInputEl = document.getElementById('player-name-input');
+  peer.on('open', (id) => {
+  if (typeof myPlayer !== 'undefined') myPlayer.id = id;
+  conn = peer.connect(roomId);
+  conn.on('open', () => {
+    const mainMenuEl = document.getElementById('main-menu');
+    const lobbyMenuEl = document.getElementById('lobby-menu');
+    const lobbyCodeEl = document.getElementById('lobby-code-display');
+    const nameInputEl = document.getElementById('player-name-input');
 
-      if (mainMenuEl) mainMenuEl.style.display = 'none';
-      if (lobbyMenuEl) lobbyMenuEl.style.display = 'flex';
-      if (lobbyCodeEl) lobbyCodeEl.innerText = `ROOM: ${roomId}`;
+    if (mainMenuEl) mainMenuEl.style.display = 'none';
+    if (lobbyMenuEl) lobbyMenuEl.style.display = 'flex';
+    if (lobbyCodeEl) lobbyCodeEl.innerText = `ROOM: ${roomId}`;
 
-      let playerName = (nameInputEl ? nameInputEl.value.trim() : '') || 'Agent_1';
-      myPlayer.name = playerName;
-      myPlayer.team = 'defender'; // 預設加入防守方
+    let playerName = (nameInputEl ? nameInputEl.value.trim() : '') || 'Agent_1';
+    myPlayer.name = playerName;
+    myPlayer.team = 'defender';
+    myPlayer.slotIndex = null; // 等房主分配實際空位再同步
 
-      conn.send({ type: 'lobby_join', name: playerName, team: 'defender' });
-      setupLobbyConnection();
-    });
+    conn.send({ type: 'lobby_join', name: playerName, team: 'defender' });
+    setupLobbyConnection();
   });
+});
 }
 
 // 切換陣營
@@ -1938,21 +1947,15 @@ function switchTeam(targetTeam) {
 // 點擊準備按鈕
 function toggleReady() {
   if (isHost) {
-    // 房主切換自己的準備狀態
     let p = roomState.players.find(x => x.id === 'host' || x.isHost);
     if (p) {
       p.ready = !p.ready;
       broadcastLobbyState();
     }
   } else {
-    // 網頁客戶端（非房主）切換自己的準備狀態
-    // 透過 conn.peer 找到自己在 roomState.players 中的記錄
-    let p = roomState.players.find(x => x.id === conn.peer);
-    if (!p) {
-      // 如果還沒被同步進來，先找第一個非房主的玩家
-      p = roomState.players.find(x => !x.isHost);
-    }
-    
+    const myId = (typeof myPlayer !== 'undefined' && myPlayer.id) || (typeof peer !== 'undefined' && peer.id);
+    let p = roomState.players.find(x => x.id === myId);
+
     if (p) {
       p.ready = !p.ready;
       if (conn && conn.open) {
@@ -2075,7 +2078,7 @@ function executeStartGame() {
 }
 
 // 死亡掉槍（名稱不改，優先掉大槍，沒大槍才掉小槍，小刀不掉）
-function dropWeaponOnDeath(entity, weaponId, mag = 30, reserve = 90) {
+function dropWeaponOnDeath(entity, weaponId, mag = null, reserve = null) {
   if (!entity) return;
 
   let targetWeaponId = weaponId;
@@ -2094,14 +2097,14 @@ function dropWeaponOnDeath(entity, weaponId, mag = 30, reserve = 90) {
 
   if (!targetWeaponId || targetWeaponId === 'knife') return;
 
-  // 若有對應彈藥與背包槽位，順便取出並清空該槽位
-  let finalMag = mag;
-  let finalReserve = reserve;
+  // 直接從武器設定表拿滿彈匣與滿備彈（依你的武器表變數與欄位名稱對齊）
+  const weaponSpec =
+    (typeof WEAPONS !== 'undefined' && WEAPONS[targetWeaponId]) ||
+    (typeof weaponConfig !== 'undefined' && weaponConfig[targetWeaponId]) ||
+    null;
 
-  if (entity.ammo && entity.ammo[targetWeaponId]) {
-    finalMag = entity.ammo[targetWeaponId].mag ?? finalMag;
-    finalReserve = entity.ammo[targetWeaponId].reserve ?? finalReserve;
-  }
+  const finalMag = mag ?? weaponSpec?.mag ?? weaponSpec?.magSize ?? 25;
+  const finalReserve = reserve ?? weaponSpec?.reserve ?? weaponSpec?.maxReserve ?? 75;
 
   if (entity.inventory) {
     if (!targetSlot) {
@@ -2582,32 +2585,52 @@ function createRoom() {
 
 function setupLobbyConnection() {
   conn.on('data', (data) => {
-    // 💡 5v5 多人大廳的房主接收與廣播邏輯
-    if (data.type === 'lobby_join' && isHost) { 
-      let existing = roomState.players.find(x => x.id === conn.peer);
-      if (!existing) {
-        // 🎯 自動幫加入的客戶端尋找防守方第一個空位編號 (0 到 4)
-        let defs = roomState.players.filter(p => p.team === 'defender');
-        let freeSlot = 0;
-        for (let i = 0; i < 5; i++) {
-          if (!defs.some(p => p.slotIndex === i)) { freeSlot = i; break; }
-        }
 
-        roomState.players.push({ 
-          id: conn.peer, 
-          name: data.name || 'Agent_1',  // 💡 確保確實抓到傳進來的名字！
-          team: 'defender', 
-          slotIndex: freeSlot, // 賦予防守方空位編號
-          ready: false, 
-          isHost: false 
-        });
-      }else {
-        // 如果已經存在，更新名字與陣營
-        existing.name = data.name || 'Agent_1';
-        
+    Object.keys(otherPlayers).forEach(id => {
+  const p = otherPlayers[id];
+  if (p && p._diedAt && (performance.now() - p._diedAt < 1500)) {
+    console.warn('[PACKET_NEAR_DEATH]', 'pktType:', data?.type, 'pktId:', data?.id, 'botId:', id, 'botStateNow:', { hp: p.hp, isDead: p.isDead, deaths: p.deaths }, 'data:', data);
+  }
+});
+
+    // 💡 5v5 多人大廳的房主接收與廣播邏輯
+    if (data.type === 'lobby_join' && isHost) {
+  let existing = roomState.players.find(x => x.id === conn.peer);
+  if (!existing) {
+    let defs = roomState.players.filter(p => p.team === 'defender');
+    let freeSlot = -1;
+    for (let i = 0; i < 5; i++) {
+      if (!defs.some(p => p.slotIndex === i)) {
+        freeSlot = i;
+        break;
       }
-      broadcastLobbyState(); 
     }
+
+    // 若防守方 5 格全滿，把其中一隻 Bot 移掉騰出初始位置給真人
+    if (freeSlot === -1) {
+      const botToReplace = defs.find(p => p.isBot);
+      if (botToReplace) {
+        freeSlot = botToReplace.slotIndex;
+        roomState.players = roomState.players.filter(p => p.id !== botToReplace.id);
+      } else {
+        freeSlot = 0;
+      }
+    }
+
+    roomState.players.push({
+      id: conn.peer,
+      name: data.name || 'Agent_1',
+      team: 'defender',
+      slotIndex: freeSlot,
+      ready: false,
+      isHost: false,
+      isBot: false
+    });
+  } else {
+    existing.name = data.name || existing.name || 'Agent_1';
+  }
+  broadcastLobbyState();
+}
 
     else if (data.type === 'lobby_leave_room' && isHost) {
       // 💡 房主收到客戶端主動離開的通知，直接把他從房間名單過濾掉！
@@ -2756,18 +2779,22 @@ else if (data.type === 'get_kicked') {
       }
     
     }
-    else if (data.type === 'player_update') { 
-      handleInGameData(data); 
-    
-      // 🎯 確保房主端能同步更新該玩家的最新暱稱
-      let p = roomState.players.find(x => x.id === data.id);
-      if (p && data.name) {
-        p.name = data.name;
-      }
-      if (otherPlayers[data.id] && data.name) {
-        otherPlayers[data.id].name = data.name;
-      }
-    }
+    else if (data.type === 'player_update') {
+  const targetId = data.id || conn.peer;
+  const p = otherPlayers[targetId];
+  
+
+  handleInGameData(data);
+
+  // 🎯 確保房主端能同步更新該玩家的最新暱稱
+  let roomP = roomState.players.find(x => x.id === data.id);
+  if (roomP && data.name) {
+    roomP.name = data.name;
+  }
+  if (otherPlayers[data.id] && data.name) {
+    otherPlayers[data.id].name = data.name;
+  }
+}
     else if (data.type === 'shoot_effect') { 
       if(data.weapon !== 'knife') {
         let dir = data.dir ? new THREE.Vector3(data.dir.x, data.dir.y, data.dir.z) : new THREE.Vector3(-Math.sin(data.yaw), 0, -Math.cos(data.yaw));
@@ -2849,33 +2876,34 @@ else if (data.type === 'get_kicked') {
       // 1. 同步房主算好的分數並立刻更新介面
       scoreAttacker = data.scoreAttacker;
       scoreDefender = data.scoreDefender;
-      updateScoreUI(); 
-      
+      updateScoreUI();
+
       isRoundEnding = true; // 鎖定客戶端狀態
 
       // 2. 客戶端同步啟動頂部計時器的 6 秒紅色倒數！
       const timerElem = document.getElementById('timer');
       let timeLeft = 6;
-      
+
       if (timerElem) {
         timerElem.style.color = '#ff4655'; // 變紅
         timerElem.innerText = `0:0${timeLeft}`;
       }
 
       let clientCountdown = setInterval(() => {
+        if (typeof isGamePaused !== 'undefined' && isGamePaused) return;
+
         timeLeft--;
         if (timerElem && timeLeft >= 0) {
           timerElem.innerText = `0:0${timeLeft}`;
         }
-      }, 1000);
 
-      // 3. 6 秒後清除計時器顏色（等待接下來的 round_reset 指令來重置場上物件）
-      setTimeout(() => {
-        clearInterval(clientCountdown);
-        if (timerElem) {
-          timerElem.style.color = '#fff';
+        if (timeLeft <= 0) {
+          clearInterval(clientCountdown);
+          if (timerElem) {
+            timerElem.style.color = '#fff';
+          }
         }
-      }, 6000);
+      }, 1000);
     }
 
 
@@ -2886,71 +2914,77 @@ else if (data.type === 'get_kicked') {
     }
 
     else if (data.type === 'bot_update') {
-      let bot = otherPlayers[data.id];
+  let bot = otherPlayers[data.id];
 
-      if (!bot) {
-        const mesh = createCharacterMesh(data.team || 'attacker', data.id);
-        mesh.position.set(data.x, 0, data.z);
-        mesh.rotation.y = data.yaw || 0;
-        scene.add(mesh);
-        if (typeof playerMeshes !== 'undefined') playerMeshes.push(mesh);
+  if (!bot) {
+    const mesh = createCharacterMesh(data.team || 'attacker', data.id);
+    mesh.position.set(data.x, 0, data.z);
+    mesh.rotation.y = data.yaw || 0;
+    scene.add(mesh);
+    if (typeof playerMeshes !== 'undefined') playerMeshes.push(mesh);
 
-        otherPlayers[data.id] = {
-          id: data.id,
-          name: data.name || data.id,
-          x: data.x,
-          z: data.z,
-          yaw: data.yaw || 0,
-          hp: data.hp !== undefined ? data.hp : 100,
-          team: data.team || 'attacker',
-          mesh: mesh,
-          isDead: !!data.isDead,
-          isBot: true,
-          kills: typeof data.kills === 'number' ? data.kills : 0,
-          deaths: typeof data.deaths === 'number' ? data.deaths : 0,
-          assists: typeof data.assists === 'number' ? data.assists : 0
-        };
-      } else {
-        bot.x = data.x;
-        bot.z = data.z;
-        bot.yaw = data.yaw;
-        bot.hp = data.hp;
-        bot.isDead = !!data.isDead;
-        bot.isBot = true;
-        if (data.name) bot.name = data.name;
-        if (data.team) bot.team = data.team;
+    otherPlayers[data.id] = {
+      id: data.id,
+      name: data.name || data.id,
+      x: data.x,
+      z: data.z,
+      yaw: data.yaw || 0,
+      hp: data.hp !== undefined ? data.hp : 100,
+      team: data.team || 'attacker',
+      mesh: mesh,
+      isDead: !!data.isDead,
+      isBot: true,
+      kills: typeof data.kills === 'number' ? data.kills : 0,
+      deaths: typeof data.deaths === 'number' ? data.deaths : 0,
+      assists: typeof data.assists === 'number' ? data.assists : 0
+    };
+  } else {
+    const packetDead = !!data.isDead || (typeof data.hp === 'number' && data.hp <= 0);
+    const recentlyDiedLocally = !!(bot._diedAt && (performance.now() - bot._diedAt < 1200));
 
-        // 💡 若封包有帶 KDA 就同步，沒帶就保留本地已累加的值
-        if (typeof data.kills === 'number') bot.kills = data.kills;
-        else if (typeof bot.kills !== 'number') bot.kills = 0;
-
-        if (typeof data.deaths === 'number') bot.deaths = data.deaths;
-        else if (typeof bot.deaths !== 'number') bot.deaths = 0;
-
-        if (typeof data.assists === 'number') bot.assists = data.assists;
-        else if (typeof bot.assists !== 'number') bot.assists = 0;
-
-        if (bot.isDead) {
-          if (bot.mesh) {
-            scene.remove(bot.mesh);
-            if (typeof playerMeshes !== 'undefined') {
-              playerMeshes = playerMeshes.filter(
-                m => m !== bot.mesh && m.userData?.playerId !== data.id
-              );
-            }
-            bot.mesh = null;
-          }
-        } else {
-          if (!bot.mesh) {
-            bot.mesh = createCharacterMesh(bot.team || 'attacker', data.id);
-            scene.add(bot.mesh);
-            if (typeof playerMeshes !== 'undefined') playerMeshes.push(bot.mesh);
-          }
-          bot.mesh.position.set(data.x, 0, data.z);
-          bot.mesh.rotation.y = data.yaw;
-        }
-      }
+    // 🛡️ 若本地已死亡，且封包不是明確死亡（或仍在剛死亡同步緩衝期內），不覆蓋 hp / isDead 與重生模型
+    if (!(bot.isDead && !packetDead) && !(recentlyDiedLocally && !packetDead)) {
+      bot.x = data.x;
+      bot.z = data.z;
+      bot.yaw = data.yaw;
+      if (typeof data.hp === 'number') bot.hp = data.hp;
+      bot.isDead = packetDead;
     }
+
+    bot.isBot = true;
+    if (data.name) bot.name = data.name;
+    if (data.team) bot.team = data.team;
+
+    if (typeof data.kills === 'number') bot.kills = data.kills;
+    else if (typeof bot.kills !== 'number') bot.kills = 0;
+
+    if (typeof data.deaths === 'number') bot.deaths = data.deaths;
+    else if (typeof bot.deaths !== 'number') bot.deaths = 0;
+
+    if (typeof data.assists === 'number') bot.assists = data.assists;
+    else if (typeof bot.assists !== 'number') bot.assists = 0;
+
+    if (bot.isDead) {
+      if (bot.mesh) {
+        scene.remove(bot.mesh);
+        if (typeof playerMeshes !== 'undefined') {
+          playerMeshes = playerMeshes.filter(
+            m => m !== bot.mesh && m.userData?.playerId !== data.id
+          );
+        }
+        bot.mesh = null;
+      }
+    } else {
+      if (!bot.mesh) {
+        bot.mesh = createCharacterMesh(bot.team || 'attacker', data.id);
+        scene.add(bot.mesh);
+        if (typeof playerMeshes !== 'undefined') playerMeshes.push(bot.mesh);
+      }
+      bot.mesh.position.set(data.x, 0, data.z);
+      bot.mesh.rotation.y = data.yaw;
+    }
+  }
+}
 
 
 
@@ -4397,6 +4431,7 @@ function executeRaycastShot(weapon, dir, isPellet) {
 
         // 執行扣血
         applyDamage(hitId, dmg, isHead, weapon.name, myPlayer.id, myPlayer.name);
+        //console.log('[HIT]', hitId, 'hp:', otherPlayers[hitId].hp, 'isDead:', otherPlayers[hitId].isDead, 'mesh:', otherPlayers[hitId].mesh);
         
         let enemyName = otherPlayers[hitId].name || 'Agent_1';
         recordDamage(myPlayer.id, hitId, enemyName, dmg, hitPart, weapon.name);
@@ -4441,6 +4476,9 @@ function createHitEffect(x, y, z, isHeadshot = false, colorOverride = null) {
 
 function handleInGameData(data) {
   const targetId = data.id || conn.peer;
+
+
+
   if (!otherPlayers[targetId]) { 
     const mesh = createCharacterMesh(data.team, targetId); 
     scene.add(mesh); 
@@ -4675,6 +4713,7 @@ function applyDamage(playerId, dmg, isHeadshot, weaponUsed, attackerId, attacker
     if (otherPlayers[playerId].hp <= 0) {
       otherPlayers[playerId].hp = 0;
       otherPlayers[playerId].isDead = true;
+      otherPlayers[playerId]._diedAt = performance.now();
 
       const deadEntity = otherPlayers[playerId];
 
@@ -4728,7 +4767,11 @@ function applyDamage(playerId, dmg, isHeadshot, weaponUsed, attackerId, attacker
           m => m !== deadMesh && m.userData?.playerId !== playerId
         );
         deadEntity.mesh = null;
+        
       }
+      
+      console.log('[DEAD_CHECK_ID]', playerId, 'deadEntity:', deadEntity);
+      console.log('[SCENE_CHILDREN]', scene.children.map(o => ({ name: o.name, type: o.type, userData: o.userData })));
       checkWinCondition();
     } else {
       if (typeof refreshAliveStatusBar === 'function') refreshAliveStatusBar();
@@ -4781,55 +4824,53 @@ function checkWinCondition() {
 
 // --- 1. 第一部分：處理 6 秒倒數與分數鎖定期間 ---
 function handleRoundEnd(winnerTeam) {
-  if (gameMode === 'range' || isRoundEnding) return; 
-  isRoundEnding = true; // 🔒 鎖定！立刻阻止重複判定與加分
+  if (gameMode === 'range' || isRoundEnding) return;
+  isRoundEnding = true; // 鎖定！立刻阻止重複判定與加分
 
   // 只有房主負責計算總分與控制回合節奏
   if (isMultiplayerGame && !isHost) return;
 
-  // 1. 結算並累加分數
-  if (!hasSwappedSide) {
-    if (winnerTeam === 'attacker') scoreAttacker++; 
-    else scoreDefender++;
+  // 1. 結算並累加分數（依實際獲勝陣營累加，畫面左右交換交由 updateScoreUI 處理）
+  if (winnerTeam === 'attacker') {
+    scoreAttacker++;
   } else {
-    if (winnerTeam === 'attacker') scoreDefender++; 
-    else scoreAttacker++;
+    scoreDefender++;
   }
   updateScoreUI();
 
   let matchWinnerName = winnerTeam === 'attacker' ? '進攻方' : '防守方';
-  //console.log(`🎉 回合結束！${matchWinnerName} 獲勝。進入 6 秒自由交火緩衝期...`);
 
-  // 💡 直接抓取 id="timer" 的元素，讓頂部時間列開始 6 秒紅色倒數
+  // 直接抓取 id="timer" 的元素，讓頂部時間列開始 6 秒紅色倒數
   const timerElem = document.getElementById('timer');
   let timeLeft = 6;
-  
+
   if (timerElem) {
     timerElem.style.color = '#ff4655'; // 變成特戰紅提示進入結算緩衝
     timerElem.innerText = `0:0${timeLeft}`;
   }
 
-  // 每秒更新頂部時間列
+  // 每秒更新頂部時間列（暫停時不扣秒，倒數完畢才重置）
   let countdownInterval = setInterval(() => {
+    if (typeof isGamePaused !== 'undefined' && isGamePaused) return;
+
     timeLeft--;
     if (timerElem && timeLeft >= 0) {
       timerElem.innerText = `0:0${timeLeft}`;
     }
+
+    if (timeLeft <= 0) {
+      clearInterval(countdownInterval);
+      if (timerElem) {
+        timerElem.style.color = '#fff'; // 恢復原本白色
+      }
+      executeAutoResetAfterBuffer(winnerTeam);
+    }
   }, 1000);
 
-  // 💡 如果是多人連線，通知客戶端同步進入緩衝狀態
+  // 如果是多人連線，通知客戶端同步進入緩衝狀態
   if (isMultiplayerGame && isHost && conn && conn.open) {
     conn.send({ type: 'round_ended_buffer', scoreAttacker, scoreDefender, winner: winnerTeam });
   }
-
-  // 2. 6 秒後清除倒數計時器，並交給第二個函式執行後續重置
-  setTimeout(() => {
-    clearInterval(countdownInterval);
-    if (timerElem) {
-      timerElem.style.color = '#fff'; // 恢復原本白色
-    }
-    executeAutoResetAfterBuffer(winnerTeam);
-  }, 6000);
 }
 
 // --- 2. 第二部分：處理 6 秒結束後的勝負判定、換邊與重置 ---
@@ -5319,11 +5360,15 @@ function plantSpike(x, z, broadcast = true) {
   spike.planted = true; spike.x = x; spike.z = z; spike.detonateTimer = 45;
   spike.defuseProgress = 0; spike.isHalfWay = false;
 
-  // 🔥 關鍵修正：安包成功！清空玩家身上的 Spike 狀態與背包
-  spike.carrier = null;
-  myPlayer.inventory.spike = false;
+  // 先記住原本是誰拿著包在安包
+const wasMyPlayerPlanting = (spike.carrier === myPlayer.id);
 
-  // 安包成功後，把手上的模型切回最強武器
+// 🔥 關鍵修正：安包成功！清空玩家身上的 Spike 狀態與背包
+spike.carrier = null;
+myPlayer.inventory.spike = false;
+
+// 只有當安包的人是本機玩家時，才把手上武器切回最強武器
+if (wasMyPlayerPlanting) {
   if (myPlayer.inventory.primary) {
     switchWeapon(1);
   } else if (myPlayer.inventory.secondary) {
@@ -5331,9 +5376,10 @@ function plantSpike(x, z, broadcast = true) {
   } else {
     switchWeapon(3);
   }
+}
 
-  // 更新 UI 介面（自動隱藏右下角第 4 格）
-  updateSlotUI();
+// 更新 UI 介面（自動隱藏右下角第 4 格）
+updateSlotUI();
 
   spike.mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.55), new THREE.MeshLambertMaterial({ color: 0xff4655, emissive: 0xff0022 }));
   spike.mesh.position.set(x, 0.55, z); scene.add(spike.mesh); 
@@ -5348,9 +5394,16 @@ function plantSpike(x, z, broadcast = true) {
   playSound('plant_beep', 0.5, {x: x, y: 0, z: z}); updateTimerUI(spike.detonateTimer);
   
   spike.interval = setInterval(() => {
-    spike.detonateTimer--; updateTimerUI(spike.detonateTimer); 
-    if (spike.detonateTimer <= 0) { clearInterval(spike.interval); triggerSpikeExplosion(); }
-  }, 1000);
+  if (typeof isPauseVotingActive !== 'undefined' && isGamePaused) return;
+  if (typeof isRoundEnding !== 'undefined' && isRoundEnding) return;
+
+  spike.detonateTimer--;
+  updateTimerUI(spike.detonateTimer);
+  if (spike.detonateTimer <= 0) {
+    clearInterval(spike.interval);
+    triggerSpikeExplosion();
+  }
+}, 1000);
   
   if (broadcast && isMultiplayerGame && conn && conn.open) conn.send({ type: 'plant_spike', x: x, z: z });
 }
