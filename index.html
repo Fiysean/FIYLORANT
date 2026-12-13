@@ -829,7 +829,7 @@
 
     if (e.ctrlKey && isComboTarget) {
       e.preventDefault();
-      e.stopImmediatePropagation();
+      //e.stopImmediatePropagation();
     }
   }, { capture: true });
 
@@ -3414,7 +3414,7 @@ function handleKeyDown(e) {
   if ((isLeftCtrlActive && targetKeys.some(k => keys[k])) || (isLeftCtrlActive && isTargetKey)) {
     e.preventDefault();
     e.stopPropagation();
-    e.stopImmediatePropagation();
+    //e.stopImmediatePropagation();
   }
 
   // 如果按的是右側 Ctrl (ControlRight)，我們不阻攔它，留給你寫防當機或重置功能！
@@ -3449,7 +3449,7 @@ function handleKeyUp(e) {
   if (targetKeys.includes(e.code)) {
     e.preventDefault();
     e.stopPropagation();
-    e.stopImmediatePropagation();
+    //e.stopImmediatePropagation();
   }
   keys[e.code] = false; 
 }
