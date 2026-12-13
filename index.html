@@ -813,6 +813,25 @@
 
 <script>
 
+  const crouchComboCodes = new Set([
+    'KeyW', 'KeyA', 'KeyS', 'KeyD',
+    'KeyR', 'KeyF', 'KeyQ'
+  ]);
+
+  const crouchComboKeys = new Set([
+    'w', 'a', 's', 'd',
+    'r', 'f', 'q'
+  ]);
+
+  window.addEventListener('keydown', (e) => {
+    const keyLower = e.key ? e.key.toLowerCase() : '';
+    const isComboTarget = crouchComboCodes.has(e.code) || crouchComboKeys.has(keyLower);
+
+    if (e.ctrlKey && isComboTarget) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+  }, { capture: true });
 
 
  // --- 全域變數與 3D 設定 ---
