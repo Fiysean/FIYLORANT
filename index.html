@@ -3385,6 +3385,56 @@ function startRangeMode() {
   isLocked = true; // 確保你的視角移動開關打開
 }
 
+// --- 控制與按鍵 (僅防護左側 Ctrl 與 WASDRQ，右側 Ctrl 留作他用) ---
+function handleKeyDown(e) {
+  const targetKeys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyQ'];
+  const isLeftCtrlActive = e.code === 'ControlLeft' || (e.ctrlKey && e.location === KeyboardEvent.DOM_KEY_LOCATION_LEFT);
+  const isTargetKey = targetKeys.includes(e.code);
+
+  // ✅ 1. 按左 Ctrl 時若已有目標鍵按著，或按目標鍵（包含 W）時左 Ctrl 已經按著，都直接攔截
+  if ((isLeftCtrlActive && targetKeys.some(k => keys[k])) || (isLeftCtrlActive && isTargetKey)) {
+    e.preventDefault();
+    e.stopPropagation();
+    e.stopImmediatePropagation();
+  }
+
+  // 如果按的是右側 Ctrl (ControlRight)，我們不阻攔它，留給你寫防當機或重置功能！
+  if (e.code === 'ControlRight') {
+    // 💡 這裡可以放你自定義的右側 Ctrl 防當機觸發邏輯！
+  }
+
+  if (e.key === 'Escape') {
+    const shop = document.getElementById('shop-menu');
+    if (shop && shop.style.display === 'flex') closeShop();
+  }
+
+  keys[e.code] = true;
+  if (e.code === 'KeyB') toggleShop();
+  if (!isLocked) return;
+  if (e.code === 'KeyR' && !myPlayer.isReloading && !myPlayer.isInteracting && !myPlayer.isDead && myPlayer.activeSlot !== 'melee') reloadWeapon();
+  if (e.code === 'Digit1') switchWeapon(1);
+  if (e.code === 'Digit2') switchWeapon(2);
+  if (e.code === 'Digit3') switchWeapon(3);
+  if (e.code === 'Digit4') switchWeapon(4);
+  if (e.code === 'KeyG') {
+    if (myPlayer.activeSlot === 'spike') {
+      dropSpike();
+    } else {
+      dropCurrentWeapon();
+    }
+  }
+}
+
+function handleKeyUp(e) { 
+  const targetKeys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyQ', 'ControlLeft'];
+  if (targetKeys.includes(e.code)) {
+    e.preventDefault();
+    e.stopPropagation();
+    e.stopImmediatePropagation();
+  }
+  keys[e.code] = false; 
+}
+
 // --- 初始化 3D 引擎 ---
 function initEngine() {
   scene = new THREE.Scene(); scene.background = new THREE.Color(0x87ceeb); scene.fog = new THREE.FogExp2(0x87ceeb, 0.008);
@@ -3887,54 +3937,7 @@ function updateHUDWeapon() {
   }
 }
 
-// --- 控制與按鍵 (僅防護左側 Ctrl 與 WASDRQ，右側 Ctrl 留作他用) ---
-function handleKeyDown(e) {
-  const targetKeys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyQ'];
-  
-  // 如果按的是左側 Ctrl 且搭配 WASDRQ，直接攔截不讓瀏覽器關分頁
-  if (e.code === 'ControlLeft' && targetKeys.some(k => keys[k])) {
-    e.preventDefault();
-    e.stopPropagation();
-    e.stopImmediatePropagation();
-  }
 
-  // 如果按的是右側 Ctrl (ControlRight)，我們不阻攔它，留給你寫防當機或重置功能！
-  if (e.code === 'ControlRight') {
-    // 💡 這裡可以放你自定義的右側 Ctrl 防當機觸發邏輯！
-    // 例如：console.log("觸發右側 Ctrl 防呆機制！");
-  }
-
-  if (e.key === 'Escape') {
-    const shop = document.getElementById('shop-menu');
-    if (shop.style.display === 'flex') closeShop();
-  }
-
-  keys[e.code] = true; 
-  if (e.code === 'KeyB') toggleShop();
-  if (!isLocked) return;
-  if (e.code === 'KeyR' && !myPlayer.isReloading && !myPlayer.isInteracting && !myPlayer.isDead && myPlayer.activeSlot !== 'melee') reloadWeapon();
-  if (e.code === 'Digit1') switchWeapon(1); 
-  if (e.code === 'Digit2') switchWeapon(2); 
-  if (e.code === 'Digit3') switchWeapon(3);
-  if (e.code === 'Digit4') switchWeapon(4);
-  if (e.code === 'KeyG') {
-    if (myPlayer.activeSlot === 'spike') {
-      dropSpike();
-    } else {
-      dropCurrentWeapon();
-    }
-  }
-}
-
-function handleKeyUp(e) { 
-  const targetKeys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyQ', 'ControlLeft'];
-  if (targetKeys.includes(e.code)) {
-    e.preventDefault();
-    e.stopPropagation();
-    e.stopImmediatePropagation();
-  }
-  keys[e.code] = false; 
-}
 
 function handleRightClick(now) {
   if (myPlayer.isDead || myPlayer.isReloading || myPlayer.isInteracting || (gameMode !== 'range' && gamePhase === 'buy')) return;
