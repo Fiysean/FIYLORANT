@@ -5291,7 +5291,7 @@ function checkInteraction(dt) {
   if (Math.hypot(myPlayer.x - sites.A.x, myPlayer.z - sites.A.z) < sites.A.radius) inSite = 'A';
   if (Math.hypot(myPlayer.x - sites.B.x, myPlayer.z - sites.B.z) < sites.B.radius) inSite = 'B';
 
-  if (gamePhase === 'play' && inSite && !spike.planted && myPlayer.team === 'attacker') {
+  if (gamePhase === 'play' && !isRoundEnding && inSite && !spike.planted && myPlayer.team === 'attacker' && (spike.carrier === myPlayer.id || myPlayer.inventory.spike)) {
     siteIndicator.style.display = 'block'; 
 
     // 嚴格檢查：必須身上有包才能安包！
@@ -5319,14 +5319,24 @@ function checkInteraction(dt) {
         } 
         return;
       }
-    } else {
-      // 沒包卻跑進包點 -> 只顯示提示，絕不允許安包！
-      siteIndicator.innerText = `進入 ${inSite} 區（你沒有 SPIKE，快去撿地上的包！）`;
-      if (keys['KeyF']) { keys['KeyF'] = false; } // 封鎖按鍵
-      return;
-    }
+    } 
   } 
-  else if (gamePhase === 'play' && !isRoundEnding&& spike.planted && myPlayer.team === 'defender' && Math.hypot(myPlayer.x - spike.x, myPlayer.z - spike.z) <= 2.2) {
+  else if (gamePhase === 'play' && !isRoundEnding && spike.planted && myPlayer.team === 'defender' && Math.hypot(myPlayer.x - spike.x, myPlayer.z - spike.z) <= 2.2) {
+
+    // 沒槍（該槽位為空）且沒正在拆包時，走近包上自動撿起地上的槍
+    if (!myPlayer.isInteracting) {
+      const now = performance.now();
+      for (let d of droppedWeapons) {
+        if (now - d.dropTime < 600) continue;
+        if (Math.hypot(myPlayer.x - d.x, myPlayer.z - d.z) < 2.4) {
+          const slot = WEAPONS[d.weaponId].type;
+          if (!myPlayer.inventory[slot]) {
+            pickupDroppedWeapon(d);
+            break;
+          }
+        }
+      }
+    }
     // 檢查目前是否已被其他人佔用拆包（同一時間只允許一人拆包，但進度共用）
     const isDefusingByOthers = spike.defuserId !== null && spike.defuserId !== myId;
 
@@ -5471,6 +5481,10 @@ if (spike.defuserId === myId) {
         siteIndicator.style.display = 'block';
         siteIndicator.innerText = `已攜帶 SPIKE！請前往 A 或 B 點安包`;
       } 
+    else if (gamePhase === 'play' && !isRoundEnding && inSite && !spike.planted && myPlayer.team === 'attacker') {
+        siteIndicator.style.display = 'block';
+        siteIndicator.innerText = `進入 ${inSite} 區（你沒有 SPIKE，快去撿地上的包！）`;
+      }
       else {
         // 🎯 檢查進攻方是否有人陣亡（包含本機玩家如果是進攻方且死了，或是任意進攻方 Bot 死了）
         let isAnyAttackerDead = false;
