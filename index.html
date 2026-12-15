@@ -2086,6 +2086,13 @@ function requestStartGame() {
     document.getElementById('team-warning-modal').style.display = 'flex';
     return; // 攔截，等待玩家點擊確定
   }
+  else if (attackers.length !== defenders.length) {
+    // 雙隊皆有人但人數不一致
+    document.getElementById('warning-modal-text').innerText =
+      `注意：目前進攻方 (${attackers.length} 人) 與防守方 (${defenders.length} 人) 人數不一致！這將會是一場不平衡對局。確定進入遊戲嗎？`;
+    document.getElementById('team-warning-modal').style.display = 'flex';
+    return; // 攔截，等待玩家點擊確定
+  }
 
   // 兩邊都有人，直接開始
   executeStartGame();
@@ -5318,6 +5325,7 @@ function checkInteraction(dt) {
         if (actionTimer >= 4) { 
           plantSpike(myPlayer.x, myPlayer.z, true); 
           actionTimer = 0; hasPlayedStartBeep = false; myPlayer.isInteracting = false; 
+          siteIndicator.style.display = 'none';
         } 
         return;
       }
