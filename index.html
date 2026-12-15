@@ -5005,12 +5005,14 @@ function resetMatch() {
   if (typeof myPlayer !== 'undefined' && myPlayer) {
     myPlayer.kills = 0;
     myPlayer.deaths = 0;
+    myPlayer.assists = 0;
   }
   
   if (typeof otherPlayers !== 'undefined') {
     Object.values(otherPlayers).forEach(p => {
       p.kills = 0;
       p.deaths = 0;
+      p.assists = 0;
     });
   }
 
