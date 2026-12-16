@@ -3244,6 +3244,11 @@ function startGameFromLobby() {
   
   initEngine(); 
 
+  // 🎯 關鍵補強：如果玩家是防守方，初始朝向要轉 180 度，避免一開始就背對 Spike！
+  if (myPlayer.team === 'defender') {
+    myPlayer.yaw = Math.PI;
+  }
+
   // 🎯 正式進入遊戲時，自動把大廳裡所有標記為 isBot 的機器人在 3D 場上生成！
   otherPlayers = {}; 
   roomState.players.forEach(p => {
@@ -5066,7 +5071,7 @@ function startTimer() {
         // 🔄 買槍時間結束、正式開打（FIGHT）時，自動將戰報面板隱藏！
         document.getElementById('combat-report-panel').style.display = 'none';
 
-        if (!isMultiplayerGame || isHost) document.getElementById('shop-menu').style.display = 'none';
+        if (!isMultiplayerGame || isHost) closeShop();
       } else {
         if (!spike.planted) handleRoundEnd('defender');
       }
@@ -5093,7 +5098,7 @@ function resetRound() {
   myPlayer.adsLevel = 0; myPlayer.recoilIndex = 0; updateADSFOV();
   let myRoomData = roomState.players.find(x => x.id === myPlayer.id);
   let mySlotIdx = (myRoomData && myRoomData.slotIndex !== undefined) ? myRoomData.slotIndex : 2;
-  myPlayer.z = myPlayer.team === 'attacker' ? 45 : -45; myPlayer.x = (mySlotIdx - 2) * 2.0; myPlayer.y = 1.6; myPlayer.yaw = 0; myPlayer.pitch = 0; myPlayer.groundY = 0; myPlayer.crouchOffset = 1.6; myPlayer.jumpY = 0;
+  myPlayer.z = myPlayer.team === 'attacker' ? 45 : -45; myPlayer.x = (mySlotIdx - 2) * 2.0; myPlayer.y = 1.6; myPlayer.yaw = myPlayer.team === 'defender' ? Math.PI : 0; myPlayer.pitch = 0; myPlayer.groundY = 0; myPlayer.crouchOffset = 1.6; myPlayer.jumpY = 0;
   
   droppedWeapons.forEach(d => scene.remove(d.mesh));
   droppedWeapons = [];
@@ -5986,11 +5991,12 @@ function updateBotLogic(dt, now, specificBotId = 'bot_1') {
       // 3. 沒看到敵人，且包不在地上等撿 -> 走包點 / 安包
       else {
           if (bot.currentStrategy === 'get_spike') {
-              bot.currentStrategy = bot.strategy || 'site_A';
+              bot.currentStrategy = bot.strategy || (Math.random() < 0.5 ? 'site_A' : 'site_B');
               bot.path = [];
           }
 
-          let targetSite = (bot.currentStrategy === 'site_B') ? sites.B : sites.A;
+          const isGoingB = (bot.currentStrategy === 'site_B' || bot.strategy === 'rushB' || bot.strategy === 'midSplitB');
+let targetSite = isGoingB ? sites.B : sites.A;
           let distToSite = Math.hypot(targetSite.x - bot.x, targetSite.z - bot.z);
           let safePlantRadius = (targetSite.radius || 8.0) - 2.0;
           let isInsideSite = (distToSite <= safePlantRadius);
@@ -6031,7 +6037,7 @@ function updateBotLogic(dt, now, specificBotId = 'bot_1') {
                       bot.path = [];
                   }
               } else {
-                  let siteNodeId = (bot.currentStrategy === 'site_B') ? 6 : 5;
+                 let siteNodeId = isGoingB ? 6 : 5;
                   bot.path = findPath(getNearestNode(bot.x, bot.z), siteNodeId) || [];
               }
           }
@@ -6415,8 +6421,10 @@ function startRenderLoop() {
       if (activeW && activeW.auto) tryShoot(now);
     }
 
-    // 🎯 區塊 C：本機玩家移動更新
-    if (isLocked) {
+    // 🎯 區塊 C：本機玩家移動更新（滑鼠鎖定時，或開啟商店時皆可移動）
+    const shopMenu = document.getElementById('shop-menu');
+    const isShopOpen = shopMenu && shopMenu.style.display === 'flex';
+    if (!isGamePaused && (isLocked || isShopOpen)) {
       updateMovement(dt); 
     }
 
